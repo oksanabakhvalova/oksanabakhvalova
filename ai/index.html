@@ -3,6 +3,17 @@
 <html lang="ru">
 <head>
 <meta charset="utf-8"/>
+<!-- Yandex.Metrika counter -->
+<script>
+(function(m,e,t,r,i,k,a){
+    m[i]=m[i]||function(){(m[i].a=m[i].a||[]).push(arguments)};
+    m[i].l=1*new Date();
+    for(var j=0;j<document.scripts.length;j++){if(document.scripts[j].src===r){return;}}
+    k=e.createElement(t),a=e.getElementsByTagName(t)[0],k.async=1,k.src=r,a.parentNode.insertBefore(k,a)
+})(window,document,'script','https://mc.yandex.ru/metrika/tag.js?id=114965110','ym');
+ym(114965110,'init',{ssr:true,webvisor:false,clickmap:true,referrer:document.referrer,url:location.href,accurateTrackBounce:true,trackLinks:true});
+</script>
+<!-- /Yandex.Metrika counter -->
 <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
 <title>Нейро-клуб Оксаны Бахваловой — обучение нейросетям онлайн</title>
 <meta content="Нейро-клуб Оксаны Бахваловой — практические видеоуроки по нейросетям, метод ШИФР, методические материалы, обновления и чат поддержки. Пожизненный доступ после одной оплаты." name="description"/>
@@ -4107,7 +4118,7 @@ footer{background:#090925!important}
 <a href="#whom">Для кого</a>
 <a href="#about">Об авторе</a>
 <a href="#faq">Вопросы</a>
-<a class="btn primary" href="https://payform.ru/i4c5sR8/" rel="noopener" target="_blank">Вступить</a>
+<a data-metrika-goal="neuroclub_payment" class="btn primary" href="https://payform.ru/i4c5sR8/" rel="noopener" target="_blank">Вступить</a>
 </div>
 </div>
 </nav>
@@ -4123,7 +4134,7 @@ footer{background:#090925!important}
 </h1>
 <p class="lead">Закрытое образовательное пространство с подробными видеоуроками-скринкастами, авторским методом ШИФР, методическими материалами, полезными ссылками и чатом поддержки.</p>
 <div class="actions">
-<a class="btn primary" href="https://payform.ru/i4c5sR8/" rel="noopener" target="_blank">Вступить в Нейро-клуб →</a>
+<a data-metrika-goal="neuroclub_payment" class="btn primary" href="https://payform.ru/i4c5sR8/" rel="noopener" target="_blank">Вступить в Нейро-клуб →</a>
 <a class="btn alt" href="#inside">Посмотреть программу</a>
 </div>
 </div>
@@ -4139,7 +4150,7 @@ footer{background:#090925!important}
 <h2>Один раз оплачиваете участие и остаётесь в Нейро-клубе навсегда</h2>
 <p>Доступ сохраняется к опубликованным урокам, методическим материалам, полезным ссылкам и чату. Новые уроки и материалы, которые выходят внутри клуба, также становятся доступны без отдельной оплаты.</p>
 </div>
-<div class="actions"><a class="btn primary" href="https://payform.ru/i4c5sR8/" rel="noopener" target="_blank">Вступить в Нейро-клуб →</a></div>
+<div class="actions"><a data-metrika-goal="neuroclub_payment" class="btn primary" href="https://payform.ru/i4c5sR8/" rel="noopener" target="_blank">Вступить в Нейро-клуб →</a></div>
 </div>
 </section>
 <section id="whom">
@@ -4322,10 +4333,10 @@ footer{background:#090925!important}
 <div class="footer-brand">Бахвалова: <span>AI, Маркетинг</span></div>
 <div class="socials">
 <a href="https://oksanabakhvalova.ru/" rel="noopener" target="_blank">Об авторе</a>
-<a href="https://vk.com/oksanabakhvalova" rel="noopener" target="_blank">VK</a>
+<a data-metrika-goal="contact_vk" href="https://vk.com/oksanabakhvalova" rel="noopener" target="_blank">VK</a>
 <a href="https://www.instagram.com/oksanabakhvalova" rel="noopener" target="_blank">Instagram</a>
-<a href="https://telegram.me/marketologai" rel="noopener" target="_blank">Telegram</a>
-<a href="https://max.ru/id371402027462_biz" rel="noopener" target="_blank">MAX</a>
+<a data-metrika-goal="contact_telegram" href="https://telegram.me/marketologai" rel="noopener" target="_blank">Telegram</a>
+<a data-metrika-goal="contact_max" href="https://max.ru/id371402027462_biz" rel="noopener" target="_blank">MAX</a>
 <a href="https://www.threads.com/@oksanabakhvalova" rel="noopener" target="_blank">Threads</a>
 </div>
 <div class="footer-legal" style="margin-top:26px;padding-top:20px;border-top:1px solid rgba(153,161,255,.14);font-size:13px;line-height:1.65;color:#b9bdd8;">
@@ -4367,5 +4378,21 @@ footer{background:#090925!important}
   box.addEventListener('click',e=>{if(e.target===box)closeBox();});
   document.addEventListener('keydown',e=>{if(e.key==='Escape'&&box.classList.contains('is-open'))closeBox();});
 })();
-</script></body>
+</script><!-- Yandex.Metrika goals -->
+<script>
+(function(){
+    function track(event){
+        if(event.type==='auxclick' && event.button!==1)return;
+        var target=event.target;
+        var link=target && target.closest ? target.closest('a[data-metrika-goal]') : null;
+        if(!link || typeof window.ym!=='function')return;
+        window.ym(114965110,'reachGoal',link.getAttribute('data-metrika-goal'));
+    }
+    document.addEventListener('click',track,true);
+    document.addEventListener('auxclick',track,true);
+})();
+</script>
+<!-- /Yandex.Metrika goals -->
+<noscript><div><img src="https://mc.yandex.ru/watch/114965110" style="position:absolute;left:-9999px;" alt=""/></div></noscript>
+</body>
 </html>
