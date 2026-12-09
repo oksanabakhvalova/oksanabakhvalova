@@ -1,0 +1,58 @@
+name: REG.RU - FTPS connection check
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/reg-ru-ftps-check.yml'
+
+permissions: {}
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Verify TLS, login and directory listing
+        env:
+          FTP_SERVER: ${{ secrets.FTP_SERVER }}
+          FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
+          FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
+        run: |
+          python3 - <<'PY'
+          import ftplib
+          import os
+          import ssl
+          import sys
+
+          stage = "configuration"
+          ftp = None
+          try:
+              host, user, password = (os.environ.get(k, "") for k in ("FTP_SERVER", "FTP_USERNAME", "FTP_PASSWORD"))
+              if not all((host, user, password)):
+                  raise ValueError("Missing connection setting")
+              stage = "TCP connection"
+              ftp = ftplib.FTP_TLS(context=ssl.create_default_context(), timeout=20)
+              ftp.connect(host, 21)
+              print("TCP connection OK", flush=True)
+              stage = "TLS certificate validation"
+              ftp.auth()
+              print("TLS validation OK", flush=True)
+              stage = "authentication"
+              ftp.login(user, password)
+              print("Authentication OK", flush=True)
+              stage = "encrypted data channel"
+              ftp.prot_p()
+              ftp.set_pasv(True)
+              stage = "read-only directory listing"
+              ftp.pwd()
+              ftp.retrlines("LIST", lambda line: None)
+              print("Encrypted directory listing OK; no files modified", flush=True)
+          except Exception as exc:
+              print(f"Connection check failed at {stage}: {type(exc).__name__}", file=sys.stderr)
+              sys.exit(1)
+          finally:
+              if ftp is not None:
+                  ftp.close()
+          PY
