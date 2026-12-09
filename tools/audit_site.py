@@ -10,7 +10,9 @@ BASE = "https://" + DOMAIN
 IP = "37.140.192.44"
 EXCLUDED = {".github", "docs", "templates", "tools"}
 GOALS = {"cooperation","contact_phone","contact_email","contact_telegram","contact_max","contact_vk",
-         "training","neuroclub_payment","neuroclub","speaker_club","ticket_click","mediakit_download"}
+         "training","neuroclub_payment","neuroclub","speaker_club","ticket_click","mediakit_download",
+         "social_vk_group","social_instagram","social_threads","social_tenchat",
+         "channel_telegram","channel_vk","channel_max","channel_dzen","channel_vc","article_to_site"}
 files = set(subprocess.check_output(["git","ls-files","-z"],cwd=ROOT).decode().strip("\0").split("\0"))
 public = sorted(f for f in files if f.split("/")[0] not in EXCLUDED and f not in {".nojekyll","CNAME","BLOG_WORKFLOW.md"})
 pages = sorted(f for f in public if f.endswith("index.html"))
@@ -67,7 +69,7 @@ for name,p in parsed.items():
         if len(init)!=1 or not re.search(r"webvisor\s*:\s*true",init[0] if init else ""):
             errors.append(name+" Metrica initialization")
         if p.goals and "reachGoal" not in p.source: errors.append(name+" missing goal handler")
-        if name.startswith("blog/") and name.count("/")>1 and (p.cta!=1 or "article" not in p.ids):
+        if name.startswith("blog/") and name.count("/")>1 and (p.cta!=1 or "article" not in p.ids or "article_to_site" not in p.goals):
             errors.append(name+" article CTA or anchor")
         all_goals |= p.goals
     for ref in p.refs:
