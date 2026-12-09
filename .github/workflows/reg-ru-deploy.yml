@@ -1,0 +1,177 @@
+name: REG.RU - publish and verify site
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: reg-ru-oksanabakhvalova-production
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout exact revision
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Validate article catalog, RSS and sitemap
+        run: python3 tools/generate_blog_indexes.py --check
+      - name: Publish only approved public files over verified FTPS
+        env:
+          FTP_SERVER: ${{ secrets.FTP_SERVER }}
+          FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
+          FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
+          REVISION: ${{ github.sha }}
+        run: |
+          python3 - <<'PY'
+          import ftplib, hashlib, http.client, os, re, ssl, subprocess, sys, uuid
+          from pathlib import Path, PurePosixPath
+          from urllib.parse import quote
+
+          DOMAIN = "oksanabakhvalova.ru"
+          ROOT_FILES = {"index.html", "404.html", "apple-touch-icon.png", "favicon-96.png",
+                        "favicon.ico", "favicon.svg", "feed.xml", "robots.txt", "sitemap.xml", "mediakit.pdf"}
+          PUBLIC_DIRS = {"ai", "ai-corporate", "ai-creative", "ai-training", "assets", "blog", "corporate",
+                         "design", "events", "images", "marketing", "public-speaking", "smm",
+                         "speaker-club", "speaker", "websites"}
+          EXTENSIONS = {".html", ".css", ".js", ".mjs", ".png", ".jpg", ".jpeg", ".gif", ".svg", ".webp",
+                        ".avif", ".ico", ".woff", ".woff2", ".pdf", ".mp4", ".webm", ".xml", ".txt"}
+          excluded_roots = {".github", "docs", "templates", "tools"}
+          excluded_files = {".nojekyll", "CNAME", "BLOG_WORKFLOW.md"}
+          files = []
+          for entry in subprocess.check_output(["git", "ls-files", "--stage", "-z"]).split(b"\0"):
+              if not entry:
+                  continue
+              metadata, raw_path = entry.split(b"\t", 1)
+              mode = metadata.split()[0]
+              name = raw_path.decode("utf-8")
+              p = PurePosixPath(name)
+              if name in excluded_files or p.parts[0] in excluded_roots:
+                  continue
+              if mode not in (b"100644", b"100755") or not re.fullmatch(r"[A-Za-z0-9_./-]+", name) or any(x.startswith(".") for x in p.parts):
+                  raise SystemExit("Unsafe or unsupported tracked path; publication stopped")
+              if name in ROOT_FILES or re.fullmatch(r"(?:google[a-f0-9]+|yandex_[a-f0-9]+)\.html", name):
+                  files.append(name)
+              elif len(p.parts) > 1 and p.parts[0] in PUBLIC_DIRS and p.suffix.lower() in EXTENSIONS:
+                  files.append(name)
+              else:
+                  raise SystemExit("Unclassified tracked file: " + name)
+          if not ROOT_FILES.issubset(files) or len(files) < 30:
+              raise SystemExit("Public file set unexpectedly incomplete")
+          files.sort(key=lambda name: (name == "index.html", name.endswith(".html"), name))
+          print(f"Approved public files: {len(files)}; total bytes: {sum(Path(f).stat().st_size for f in files)}", flush=True)
+
+          def local_hash(name):
+              with open(name, "rb") as stream:
+                  return hashlib.file_digest(stream, "sha256").hexdigest()
+
+          def remote_hash(ftp, name, missing_ok=False):
+              digest = hashlib.sha256()
+              try:
+                  ftp.retrbinary("RETR " + name, digest.update, blocksize=131072)
+              except ftplib.error_perm as exc:
+                  if missing_ok and str(exc).startswith("550"):
+                      return None
+                  raise
+              return digest.hexdigest()
+
+          def ensure_dir(ftp, name, created):
+              for parent in reversed(PurePosixPath(name).parents):
+                  directory = parent.as_posix()
+                  if directory == "." or directory in created:
+                      continue
+                  try:
+                      ftp.mkd(directory)
+                  except ftplib.error_perm:
+                      ftp.cwd(directory)
+                      ftp.cwd(root)
+                  created.add(directory)
+
+          stage = "configuration"
+          ftp = None
+          active_temp = None
+          try:
+              host, user, password = (os.environ.get(k, "") for k in ("FTP_SERVER", "FTP_USERNAME", "FTP_PASSWORD"))
+              if not all((host, user, password)):
+                  raise RuntimeError("Missing connection setting")
+              stage = "secure connection"
+              ftp = ftplib.FTP_TLS(context=ssl.create_default_context(), timeout=45)
+              ftp.connect(host, 21)
+              ftp.auth()
+              ftp.login(user, password)
+              ftp.prot_p()
+              ftp.set_pasv(True)
+              root = ftp.pwd()
+              if root != "/" and not root.rstrip("/").endswith("/www/" + DOMAIN):
+                  raise RuntimeError("Unexpected FTP root")
+              web_ip = ftp.sock.getpeername()[0]
+              print("FTPS authenticated; scoped directory accepted", flush=True)
+              stage = "upload and read-back verification"
+              created = set()
+              uploaded = unchanged = 0
+              for name in files:
+                  digest = local_hash(name)
+                  ensure_dir(ftp, name, created)
+                  if remote_hash(ftp, name, missing_ok=True) == digest:
+                      unchanged += 1
+                      continue
+                  p = PurePosixPath(name)
+                  active_temp = (p.parent / (".deploy-" + uuid.uuid4().hex + ".tmp")).as_posix()
+                  with open(name, "rb") as stream:
+                      ftp.storbinary("STOR " + active_temp, stream, blocksize=131072)
+                  if remote_hash(ftp, active_temp) != digest:
+                      raise RuntimeError("Temporary upload checksum mismatch")
+                  ftp.rename(active_temp, name)
+                  active_temp = None
+                  if remote_hash(ftp, name) != digest:
+                      raise RuntimeError("Published file checksum mismatch")
+                  uploaded += 1
+                  print(f"Verified upload: {name}", flush=True)
+              print(f"FTPS complete: {uploaded} uploaded, {unchanged} unchanged, {len(files)} verified", flush=True)
+          except Exception as exc:
+              if ftp is not None and active_temp is not None:
+                  try:
+                      ftp.delete(active_temp)
+                  except Exception:
+                      pass
+              print(f"Publication stopped at {stage}: {type(exc).__name__}", file=sys.stderr)
+              sys.exit(1)
+          finally:
+              if ftp is not None:
+                  ftp.close()
+
+          # Test the new virtual host directly, without changing public DNS.
+          # The FTP server address may differ from the actual web virtual host IP.
+          paths = [name for name in files if name.endswith("index.html")] + [
+              "assets/services.css", "assets/blog.css", "images/portrait.webp",
+              "robots.txt", "sitemap.xml", "feed.xml", "404.html"]
+          failures = []
+          for name in paths:
+              conn = http.client.HTTPConnection(web_ip, 80, timeout=12)
+              try:
+                  url = "/" + quote(name, safe="/")
+                  conn.request("GET", url, headers={"Host": DOMAIN, "Accept-Encoding": "identity", "Cache-Control": "no-cache"})
+                  response = conn.getresponse()
+                  data = response.read()
+                  if response.status != 200 or hashlib.sha256(data).hexdigest() != local_hash(name):
+                      failures.append((name, response.status))
+                  else:
+                      print(f"Direct HTTP verified: {url}", flush=True)
+              except Exception as exc:
+                  failures.append((name, type(exc).__name__))
+              finally:
+                  conn.close()
+          print(f"Direct HTTP checks: {len(paths)-len(failures)}/{len(paths)}", flush=True)
+          if failures:
+              print("::warning::FTPS upload verified, but direct HTTP preview needs separate verification (FTP and website IP may differ).")
+              for item in failures:
+                  print(f"Preview not confirmed: {item[0]} ({item[1]})")
+          print("No public DNS, SSL settings or GitHub Pages settings changed.", flush=True)
+          PY
