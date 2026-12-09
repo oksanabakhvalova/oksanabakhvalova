@@ -19,6 +19,7 @@ class Page(HTMLParser):
         super().__init__(convert_charrefs=True)
         self.canonical = None
         self.noindex = False
+        self.home_ctas = 0
         self.data = []
         self.reading = False
         self.buffer = []
@@ -30,6 +31,8 @@ class Page(HTMLParser):
 
     def handle_starttag(self, tag, attrs):
         a = dict(attrs)
+        if tag == "a" and a.get("data-article-home") == "true" and a.get("href") == "/":
+            self.home_ctas += 1
         if tag == "link" and "canonical" in a.get("rel", "").split():
             self.canonical = a.get("href")
         if tag == "meta" and a.get("name", "").lower() == "robots":
@@ -69,6 +72,8 @@ def generate():
             raise ValueError(f"Duplicate URL: {expected}")
         pages[expected] = None
         if relative.parts[0] == "blog" and len(relative.parts) > 2:
+            if page.home_ctas != 1:
+                raise ValueError(f"{relative}: expected exactly one article home CTA (data-article-home=true, href=/)")
             article = next((x for x in page.data if x.get("@type") in ("Article", "BlogPosting")), None)
             if article is None:
                 raise ValueError(f"{relative}: missing Article metadata")
