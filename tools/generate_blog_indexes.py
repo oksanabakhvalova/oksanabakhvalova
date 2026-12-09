@@ -20,6 +20,7 @@ class Page(HTMLParser):
         self.canonical = None
         self.noindex = False
         self.home_ctas = 0
+        self.redirect_target = None
         self.data = []
         self.reading = False
         self.buffer = []
@@ -35,6 +36,10 @@ class Page(HTMLParser):
             self.home_ctas += 1
         if tag == "link" and "canonical" in a.get("rel", "").split():
             self.canonical = a.get("href")
+        if tag == "meta" and a.get("http-equiv", "").lower() == "refresh":
+            redirect = re.fullmatch(r"\s*0\s*;\s*url\s*=\s*(.+?)\s*", a.get("content", ""), re.I)
+            if redirect:
+                self.redirect_target = redirect.group(1)
         if tag == "meta" and a.get("name", "").lower() == "robots":
             self.noindex = "noindex" in a.get("content", "").lower()
         if tag == "script" and a.get("type") == "application/ld+json":
@@ -55,7 +60,7 @@ def add(parent, tag, value):
     ET.SubElement(parent, tag).text = str(value)
 
 def generate():
-    pages, articles = {}, {}
+    pages, articles, redirects = {}, {}, {}
     for path in sorted(ROOT.rglob("index.html")):
         relative = path.relative_to(ROOT)
         if any(p.startswith(".") or p in {"tools", "templates", "node_modules", "_site", "drafts"} for p in relative.parts):
@@ -66,6 +71,9 @@ def generate():
         if not page.canonical:
             raise ValueError(f"{relative}: missing canonical")
         expected = BASE + "/" + (relative.parent.as_posix() + "/" if relative.parent != Path(".") else "")
+        if page.canonical != expected and page.redirect_target == page.canonical and page.canonical.startswith(BASE + "/"):
+            redirects[expected] = page.canonical
+            continue
         if page.canonical != expected:
             raise ValueError(f"{relative}: canonical {page.canonical!r}, expected {expected!r}")
         if expected in pages:
@@ -88,6 +96,9 @@ def generate():
                 published = published.replace(tzinfo=timezone(timedelta(hours=3)))
             pages[expected] = modified.date().isoformat()
             articles[expected] = (article, published)
+    for source, target in redirects.items():
+        if target not in pages:
+            raise ValueError(f"Redirect {source} has no canonical target: {target}")
     if not pages or not articles:
         raise ValueError("No pages or articles found; refusing to replace indexes")
 
