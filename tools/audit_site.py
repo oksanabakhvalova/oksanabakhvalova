@@ -117,7 +117,7 @@ if args.parse_args().live:
         if not ok: errors.append("Redirect "+prefix)
     code,fields,data=request(BASE+"/migration-check-nonexistent-404")
     print("404 status and custom content",fields[:2], "Страница не найдена" in data.decode("utf-8",errors="replace"))
-    if code or fields[:2]!=["404",IP]: errors.append("404 response")
+    if code or fields[:2]!=["404",IP] or "Страница не найдена" not in data.decode("utf-8",errors="replace"): errors.append("404 response or custom content")
     for path in ("/docs/EDITORIAL_STANDARD.md","/templates/article.html.txt","/tools/generate_blog_indexes.py","/.github/workflows/reg-ru-deploy.yml"):
         code,fields,_=request(BASE+path)
         print("Nonpublic path",path,fields[:2])
