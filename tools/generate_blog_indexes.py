@@ -58,8 +58,10 @@ def generate():
         if any(p.startswith(".") or p in {"tools", "templates", "node_modules", "_site", "drafts"} for p in relative.parts):
             continue
         page = Page(path)
-        if page.noindex or not page.canonical:
+        if page.noindex:
             continue
+        if not page.canonical:
+            raise ValueError(f"{relative}: missing canonical")
         expected = BASE + "/" + (relative.parent.as_posix() + "/" if relative.parent != Path(".") else "")
         if page.canonical != expected:
             raise ValueError(f"{relative}: canonical {page.canonical!r}, expected {expected!r}")
@@ -123,7 +125,7 @@ def generate():
     items = []
     months = "января февраля марта апреля мая июня июля августа сентября октября ноября декабря".split()
     def typography(value):
-        return escape(re.sub(r"(?<![\w-])([ВвКкСсУуОоИиАаНоно]|[Нн]а|[Пп]о|[Дд]о|[Ии]з|[Зз]а|[Оо]т|[Нн]е) (?=\S)", lambda m: m.group(1) + "\u00a0", value), quote=True)
+        return escape(re.sub(r"(?<![\w-])([ВвКкСсУуОоИиАа]|[Нн]а|[Пп]о|[Дд]о|[Ии]з|[Зз]а|[Оо]т|[Нн]е|[Нн]о|[Дд]ля|[Бб]ез|[Пп]ри|[Пп]од) (?=\S)", lambda m: m.group(1) + "\u00a0", value), quote=True)
     for position, (url, (article, published)) in enumerate(ordered, 1):
         path = escape(url[len(BASE):], quote=True)
         title = typography(article["headline"])
