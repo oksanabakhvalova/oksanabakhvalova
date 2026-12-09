@@ -352,17 +352,24 @@ svg { display: block; }
 @media(max-width:900px){.service-cards{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:640px){.service-hero .grid,.service-cards,.service-prices,.service-related{grid-template-columns:1fr}.service-hero h1{font-size:clamp(30px,7vw,42px)}.service-hero .photo{max-width:460px;margin:auto}.service-faq details{padding:18px}}
 
-/* Contacts: separate direct communication from subscriptions and profiles */
-#contact .contact-layout{grid-template-columns:minmax(0,1fr) minmax(0,1.35fr);gap:clamp(28px,5vw,76px)}
-#contact .contact-direct,#contact .contact-channels{min-width:0}
-#contact .contact-messengers{margin-top:32px}
-#contact .contact-group h3,#contact .contact-messengers h3{font-size:var(--h4);margin-bottom:12px}
-#contact .contact-directory{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:28px clamp(20px,3vw,42px)}
-#contact .contact-group{min-width:0}
-#contact .contact-list{display:grid}
-#contact .contact-list a{display:flex;align-items:center;min-height:44px;padding:8px 0;border-bottom:1px solid #d5d5d5;text-decoration:none;font-weight:var(--medium);overflow-wrap:anywhere}
-#contact .contact-list a:hover{text-decoration:underline;text-decoration-thickness:1px}
-#contact .contact-group .contact-list a:first-child{border-top:1px solid #d5d5d5}
-#contact .instagram-note{margin-top:24px}
-@media(max-width:900px){#contact .contact-layout{grid-template-columns:1fr;gap:36px}}
-@media(max-width:420px){#contact .contact-directory{gap:24px 18px}}
+
+/* Contacts: direct communication and two editorial link cards */
+#contact .contact-layout{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+#contact .contact-direct{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr) minmax(0,1.05fr);gap:32px;align-items:center;background:#121212;color:#fff;padding:28px 32px}
+#contact .contact-main{gap:7px;min-width:0}
+#contact .contact-main .label,#contact .contact-messengers h3{display:block;color:#bababa;font-size:13px;font-weight:400;line-height:1.5;letter-spacing:0;margin:0 0 7px}
+#contact .contact-main .label{margin-bottom:0}
+#contact .contact-main .value{font-size:clamp(18px,2.1vw,29px);font-weight:600;letter-spacing:-.04em;line-height:1.25;overflow-wrap:anywhere}
+#contact .contact-main:nth-child(2) .value{font-size:clamp(17px,1.65vw,23px);font-weight:500;letter-spacing:-.025em}
+#contact .contact-social{gap:8px;grid-template-columns:repeat(2,minmax(0,1fr))}
+#contact .contact-social a{min-height:44px;background:#fff;color:#121212;border:1px solid #fff;padding:8px 12px;font-size:14px}
+#contact .contact-social a:hover{background:#e8e8e8;color:#121212}
+#contact .contact-directory{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+#contact .contact-group{background:#fff;min-width:0;padding:26px 32px 28px}
+#contact .contact-group h3{font-size:21px;font-weight:600;letter-spacing:-.035em;line-height:1.2;margin-bottom:17px}
+#contact .contact-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:20px;row-gap:14px}
+#contact .contact-list a{width:fit-content;max-width:100%;min-width:0;min-height:24px;font-size:16px;line-height:1.4;font-weight:400;text-decoration:underline;text-decoration-color:#c3c3c3;text-underline-offset:4px;overflow-wrap:break-word}
+#contact .contact-list a:hover{text-decoration-color:#121212}
+#contact .instagram-note{font-size:12px;line-height:1.5;margin:8px 0 0;max-width:1050px}
+@media(max-width:1100px){#contact .contact-direct{gap:20px;padding:24px}}
+@media(max-width:760px){#contact .contact-layout{gap:10px}#contact .contact-direct{grid-template-columns:1fr;gap:22px;padding:22px}#contact .contact-main .value{font-size:26px}#contact .contact-main:nth-child(2) .value{font-size:20px}#contact .contact-directory{grid-template-columns:1fr;gap:10px}#contact .contact-group{padding:20px 22px}#contact .contact-group h3{font-size:18px;margin-bottom:14px}#contact .contact-list{column-gap:14px;row-gap:12px}#contact .contact-list a{font-size:15px}#contact .instagram-note{font-size:11px}}
