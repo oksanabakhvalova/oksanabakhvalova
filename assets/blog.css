@@ -2,3 +2,6 @@
 
 /* Shared article components */
 .journal-prose a{text-decoration:underline;text-underline-offset:3px}.journal-panel{margin:28px 0;padding:clamp(18px,3vw,30px);background:var(--surface);border-left:3px solid currentColor}.journal-step .journal-panel h3{font-size:clamp(20px,2.4vw,27px);line-height:1.25;margin:0 0 12px}.journal-panel ul,.journal-panel ol{padding-left:22px;margin:12px 0}.journal-panel li+li{margin-top:8px}.journal-flow{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:16px 0}.journal-flow span{display:block;padding:14px;border:1px solid currentColor;font-size:.88em;line-height:1.4}.journal-flow strong{display:block;margin-bottom:6px}.journal-step h3{margin-top:24px}.journal-author-links{display:flex;flex-wrap:wrap;gap:8px 18px;margin-top:12px}@media(max-width:600px){.journal-flow{grid-template-columns:1fr}.journal-flow span{padding:12px}}
+
+/* Living-case timeline: native disclosure, no JavaScript. */
+.journal-history summary{cursor:pointer;line-height:1.55}.journal-history summary:focus-visible{outline:2px solid currentColor;outline-offset:5px}.journal-history[open] summary{margin-bottom:16px}.journal-step>ol{padding-left:24px}.journal-step>ol li+li{margin-top:10px}
