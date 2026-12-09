@@ -1,0 +1,45 @@
+name: REG.RU - HTTPS preflight
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/reg-ru-https-check.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Checkout expected site files
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify TLS and HTTPS directly on REG.RU
+        shell: bash
+        run: |
+          set -euo pipefail
+          ip=37.140.192.44
+          domain=oksanabakhvalova.ru
+          tmp=$(mktemp)
+          trap 'rm -f "$tmp"' EXIT
+          for item in 'index.html|/' 'blog/website-with-chatgpt/index.html|/blog/website-with-chatgpt/' 'ai/index.html|/ai/' 'assets/services.css|/assets/services.css' 'robots.txt|/robots.txt' 'sitemap.xml|/sitemap.xml'; do
+            file=${item%%|*}
+            path=${item#*|}
+            status=$(curl --silent --show-error --fail --connect-timeout 8 --max-time 25 --resolve "$domain:443:$ip" -o "$tmp" -w '%{http_code}' "https://$domain$path")
+            test "$status" = 200
+            cmp "$file" "$tmp"
+            echo "Verified HTTPS and exact content: $path"
+          done
+          status=$(curl --silent --show-error --connect-timeout 8 --max-time 25 --resolve "www.$domain:443:$ip" -o "$tmp" -w '%{http_code} %{redirect_url}' "https://www.$domain/")
+          case "$status" in
+            '200 ') cmp index.html "$tmp";;
+            "301 https://$domain/"|"302 https://$domain/"|"307 https://$domain/"|"308 https://$domain/") ;;
+            *) echo "Unexpected www response: $status"; exit 1;;
+          esac
+          echo "Verified www certificate and response: $status"
+          echo "No DNS or hosting settings changed by this check."
