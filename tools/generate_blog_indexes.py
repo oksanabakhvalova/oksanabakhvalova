@@ -3,7 +3,8 @@ from pathlib import Path
 from html.parser import HTMLParser
 from datetime import datetime, timezone, timedelta
 from email.utils import format_datetime
-from urllib.parse import urlsplit
+from html import escape
+import re
 import json
 import xml.etree.ElementTree as ET
 import argparse
@@ -21,7 +22,10 @@ class Page(HTMLParser):
         self.data = []
         self.reading = False
         self.buffer = []
-        self.feed(path.read_text(encoding="utf-8"))
+        source = path.read_text(encoding="utf-8")
+        self.feed(source)
+        if not self.noindex and re.search(r"\{\{[A-Z_]+\}\}", source):
+            raise ValueError(f"{path}: unresolved template field")
         self.close()
 
     def handle_starttag(self, tag, attrs):
@@ -56,7 +60,7 @@ def generate():
         page = Page(path)
         if page.noindex or not page.canonical:
             continue
-        expected = BASE + "/" + (relative.parent.as_posix().strip(".") + "/" if relative.parent != Path(".") else "")
+        expected = BASE + "/" + (relative.parent.as_posix() + "/" if relative.parent != Path(".") else "")
         if page.canonical != expected:
             raise ValueError(f"{relative}: canonical {page.canonical!r}, expected {expected!r}")
         if expected in pages:
@@ -113,7 +117,40 @@ def generate():
         ET.indent(root, space="  ")
         return ET.tostring(root, encoding="utf-8", xml_declaration=True) + b"\n"
 
-    return {"feed.xml": serialize(rss), "sitemap.xml": serialize(sitemap)}, len(pages), len(articles)
+    blog = (ROOT / "blog/index.html").read_text(encoding="utf-8")
+    ordered = sorted(articles.items(), key=lambda x: (x[1][1], x[0]), reverse=True)
+    cards = []
+    items = []
+    months = "января февраля марта апреля мая июня июля августа сентября октября ноября декабря".split()
+    def typography(value):
+        return escape(re.sub(r"(?<![\w-])([ВвКкСсУуОоИиАаНоно]|[Нн]а|[Пп]о|[Дд]о|[Ии]з|[Зз]а|[Оо]т|[Нн]е) (?=\S)", lambda m: m.group(1) + "\u00a0", value), quote=True)
+    for position, (url, (article, published)) in enumerate(ordered, 1):
+        path = escape(url[len(BASE):], quote=True)
+        title = typography(article["headline"])
+        description = typography(article["description"])
+        keywords = article.get("keywords", [])
+        if isinstance(keywords, str):
+            keywords = [x.strip() for x in keywords.split(",")]
+        label = typography(" · ".join(keywords))
+        date = f"{published.day} {months[published.month-1]} {published.year}"
+        cards.append(f'<article class="journal-card"><p class="journal-kicker">{label}</p><h3><a href="{path}">{title}</a></h3><p>{description}</p><p class="journal-byline"><time datetime="{published.date().isoformat()}">{date}</time></p><div class="actions"><a class="button" href="{path}">Читать статью</a></div></article>')
+        items.append({"@type": "ListItem", "position": position, "url": url, "name": article["headline"]})
+    start, end = "<!-- ARTICLES:START -->", "<!-- ARTICLES:END -->"
+    if blog.count(start) != 1 or blog.count(end) != 1:
+        raise ValueError("Missing or repeated catalog markers")
+    before, remainder = blog.split(start)
+    _, after = remainder.split(end)
+    blog = before + start + "\n" + "\n".join(cards) + "\n" + end + after
+    def update_collection(match):
+        data = json.loads(match.group(1))
+        if data.get("@type") != "CollectionPage":
+            return match.group(0)
+        data["mainEntity"] = {"@type": "ItemList", "itemListElement": items}
+        return '<script type="application/ld+json">' + json.dumps(data, ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c") + "</script>"
+    blog, count = re.subn(r'<script type="application/ld\+json">([\s\S]*?)</script>', update_collection, blog)
+    if count != 1:
+        raise ValueError("Expected one catalog JSON-LD script")
+    return {"feed.xml": serialize(rss), "sitemap.xml": serialize(sitemap), "blog/index.html": blog.encode("utf-8")}, len(pages), len(articles)
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
