@@ -3,7 +3,7 @@ from pathlib import Path
 from html.parser import HTMLParser
 from datetime import datetime, timezone, timedelta
 from email.utils import format_datetime
-from html import escape
+from html import escape, unescape
 import re
 import json
 import xml.etree.ElementTree as ET
@@ -60,7 +60,7 @@ def add(parent, tag, value):
     ET.SubElement(parent, tag).text = str(value)
 
 def generate():
-    pages, articles, redirects = {}, {}, {}
+    pages, articles, redirects, article_outputs = {}, {}, {}, {}
     for path in sorted(ROOT.rglob("index.html")):
         relative = path.relative_to(ROOT)
         if any(p.startswith(".") or p in {"tools", "templates", "node_modules", "_site", "drafts"} for p in relative.parts):
@@ -85,6 +85,28 @@ def generate():
             article = next((x for x in page.data if x.get("@type") in ("Article", "BlogPosting")), None)
             if article is None:
                 raise ValueError(f"{relative}: missing Article metadata")
+            # Synchronize explicit publisher text with the visible editorial sections.
+            source = path.read_text(encoding="utf-8")
+            sections = re.findall(r'<section\b[^>]*class="journal-step"[^>]*>[\s\S]*?</section>', source)
+            content = " ".join(unescape(re.sub(r"<[^>]+>", " ", section))
+                               for section in sections if 'id="updates"' not in section)
+            content = re.sub(r"\s+", " ", content).strip()
+            if len(content) <= 500:
+                raise ValueError(f"{relative}: publisher text must exceed 500 characters")
+            article["text"] = content
+            if article.get("@id") != expected + "#article" or article.get("url") != expected + "#article":
+                raise ValueError(f"{relative}: publisher article ID/URL mismatch")
+            def update_publisher(match):
+                data = json.loads(match.group(1))
+                if data.get("@type") not in ("Article", "BlogPosting"):
+                    return match.group(0)
+                data["text"] = content
+                return '<script type="application/ld+json">' + json.dumps(data, ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c") + "</script>"
+            scripts = re.findall(r'<script type="application/ld\+json">([\s\S]*?)</script>', source)
+            if sum(json.loads(x).get("@type") in ("Article", "BlogPosting") for x in scripts) != 1:
+                raise ValueError(f"{relative}: expected one standalone Article/BlogPosting JSON-LD")
+            source = re.sub(r'<script type="application/ld\+json">([\s\S]*?)</script>', update_publisher, source)
+            article_outputs[relative.as_posix()] = source.encode("utf-8")
             for key in ("headline", "description", "datePublished", "dateModified"):
                 if not article.get(key):
                     raise ValueError(f"{relative}: missing {key}")
@@ -169,7 +191,7 @@ def generate():
     blog, count = re.subn(r'<script type="application/ld\+json">([\s\S]*?)</script>', update_collection, blog)
     if count != 1:
         raise ValueError("Expected one catalog JSON-LD script")
-    return {"feed.xml": serialize(rss), "sitemap.xml": serialize(sitemap), "blog/index.html": blog.encode("utf-8")}, len(pages), len(articles)
+    return {**article_outputs, "feed.xml": serialize(rss), "sitemap.xml": serialize(sitemap), "blog/index.html": blog.encode("utf-8")}, len(pages), len(articles)
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
