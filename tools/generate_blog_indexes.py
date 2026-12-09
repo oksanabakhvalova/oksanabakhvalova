@@ -1,0 +1,133 @@
+"""Generate RSS and sitemap from canonical public HTML pages. Python 3, no dependencies."""
+from pathlib import Path
+from html.parser import HTMLParser
+from datetime import datetime, timezone, timedelta
+from email.utils import format_datetime
+from urllib.parse import urlsplit
+import json
+import xml.etree.ElementTree as ET
+import argparse
+
+ROOT = Path(__file__).resolve().parents[1]
+BASE = "https://oksanabakhvalova.ru"
+ATOM = "http://www.w3.org/2005/Atom"
+SM = "http://www.sitemaps.org/schemas/sitemap/0.9"
+
+class Page(HTMLParser):
+    def __init__(self, path):
+        super().__init__(convert_charrefs=True)
+        self.canonical = None
+        self.noindex = False
+        self.data = []
+        self.reading = False
+        self.buffer = []
+        self.feed(path.read_text(encoding="utf-8"))
+        self.close()
+
+    def handle_starttag(self, tag, attrs):
+        a = dict(attrs)
+        if tag == "link" and "canonical" in a.get("rel", "").split():
+            self.canonical = a.get("href")
+        if tag == "meta" and a.get("name", "").lower() == "robots":
+            self.noindex = "noindex" in a.get("content", "").lower()
+        if tag == "script" and a.get("type") == "application/ld+json":
+            self.reading = True
+            self.buffer = []
+
+    def handle_data(self, data):
+        if self.reading:
+            self.buffer.append(data)
+
+    def handle_endtag(self, tag):
+        if tag == "script" and self.reading:
+            obj = json.loads("".join(self.buffer))
+            self.data.extend(obj.get("@graph", [obj]) if isinstance(obj, dict) else obj)
+            self.reading = False
+
+def add(parent, tag, value):
+    ET.SubElement(parent, tag).text = str(value)
+
+def generate():
+    pages, articles = {}, {}
+    for path in sorted(ROOT.rglob("index.html")):
+        relative = path.relative_to(ROOT)
+        if any(p.startswith(".") or p in {"tools", "templates", "node_modules", "_site", "drafts"} for p in relative.parts):
+            continue
+        page = Page(path)
+        if page.noindex or not page.canonical:
+            continue
+        expected = BASE + "/" + (relative.parent.as_posix().strip(".") + "/" if relative.parent != Path(".") else "")
+        if page.canonical != expected:
+            raise ValueError(f"{relative}: canonical {page.canonical!r}, expected {expected!r}")
+        if expected in pages:
+            raise ValueError(f"Duplicate URL: {expected}")
+        pages[expected] = None
+        if relative.parts[0] == "blog" and len(relative.parts) > 2:
+            article = next((x for x in page.data if x.get("@type") in ("Article", "BlogPosting")), None)
+            if article is None:
+                raise ValueError(f"{relative}: missing Article metadata")
+            for key in ("headline", "description", "datePublished", "dateModified"):
+                if not article.get(key):
+                    raise ValueError(f"{relative}: missing {key}")
+            published = datetime.fromisoformat(article["datePublished"])
+            modified = datetime.fromisoformat(article["dateModified"])
+            if modified.date() < published.date():
+                raise ValueError(f"{relative}: dateModified precedes datePublished")
+            if published.tzinfo is None:
+                published = published.replace(tzinfo=timezone(timedelta(hours=3)))
+            pages[expected] = modified.date().isoformat()
+            articles[expected] = (article, published)
+    if not pages or not articles:
+        raise ValueError("No pages or articles found; refusing to replace indexes")
+
+    ET.register_namespace("atom", ATOM)
+    rss = ET.Element("rss", version="2.0")
+    ch = ET.SubElement(rss, "channel")
+    add(ch, "title", "Экспертные статьи Оксаны Бахваловой")
+    add(ch, "link", BASE + "/blog/")
+    add(ch, "description", "Практика маркетинга, искусственного интеллекта, публичных выступлений и цифровых проектов.")
+    add(ch, "language", "ru")
+    ET.SubElement(ch, f"{{{ATOM}}}link", href=BASE + "/feed.xml", rel="self", type="application/rss+xml")
+    for url, (article, published) in sorted(articles.items(), key=lambda x: (x[1][1], x[0]), reverse=True):
+        item = ET.SubElement(ch, "item")
+        add(item, "title", article["headline"])
+        add(item, "link", url)
+        ET.SubElement(item, "guid", isPermaLink="true").text = url
+        add(item, "description", article["description"])
+        add(item, "pubDate", format_datetime(published))
+        keywords = article.get("keywords", [])
+        if isinstance(keywords, str):
+            keywords = [x.strip() for x in keywords.split(",")]
+        for keyword in keywords:
+            if keyword:
+                add(item, "category", keyword)
+
+    sitemap = ET.Element("urlset", xmlns=SM)
+    for url, modified in sorted(pages.items()):
+        node = ET.SubElement(sitemap, "url")
+        add(node, "loc", url)
+        if modified:
+            add(node, "lastmod", modified)
+
+    def serialize(root):
+        ET.indent(root, space="  ")
+        return ET.tostring(root, encoding="utf-8", xml_declaration=True) + b"\n"
+
+    return {"feed.xml": serialize(rss), "sitemap.xml": serialize(sitemap)}, len(pages), len(articles)
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--check", action="store_true", help="Check generated files without writing")
+    args = parser.parse_args()
+    outputs, pages, articles = generate()
+    stale = []
+    for name, data in outputs.items():
+        target = ROOT / name
+        if args.check:
+            if not target.exists() or target.read_bytes() != data:
+                stale.append(name)
+        elif not target.exists() or target.read_bytes() != data:
+            target.write_bytes(data)
+    if stale:
+        raise SystemExit("Outdated: " + ", ".join(stale))
+    print(f"{pages} pages, {articles} articles")
