@@ -1,0 +1,35 @@
+name: Site backup and editorial validation
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/site-backup.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout exact revision
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Validate catalog, RSS, sitemap and article CTA
+        run: python3 tools/generate_blog_indexes.py --check
+      - name: Create complete tracked-file snapshot
+        run: |
+          git archive --format=zip --output="$RUNNER_TEMP/oksanabakhvalova-site.zip" HEAD
+          unzip -tq "$RUNNER_TEMP/oksanabakhvalova-site.zip"
+          sha256sum "$RUNNER_TEMP/oksanabakhvalova-site.zip"
+      - name: Store downloadable snapshot
+        uses: actions/upload-artifact@v4
+        with:
+          name: oksanabakhvalova-site-backup
+          path: ${{ runner.temp }}/oksanabakhvalova-site.zip
+          retention-days: 30
+          if-no-files-found: error
