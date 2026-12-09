@@ -1,0 +1,43 @@
+name: REG.RU - availability and TLS monitor
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/reg-ru-monitor.yml'
+  schedule:
+    - cron: '23 6 * * *'
+permissions:
+  contents: read
+jobs:
+  monitor:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Verify live pages, DNS and remaining certificate validity
+        run: |
+          python3 - <<'PY'
+          import ssl,socket,datetime,urllib.request,urllib.parse
+          domain="oksanabakhvalova.ru"
+          ip="37.140.192.44"
+          context=ssl.create_default_context()
+          for host in (domain,"www."+domain):
+              addresses=set(x[4][0] for x in socket.getaddrinfo(host,443,type=socket.SOCK_STREAM))
+              if addresses!={ip}: raise RuntimeError(f"Unexpected DNS for {host}: {addresses}")
+              with socket.create_connection((host,443),timeout=10) as raw:
+                  with context.wrap_socket(raw,server_hostname=host) as conn:
+                      expiry=datetime.datetime.fromtimestamp(ssl.cert_time_to_seconds(conn.getpeercert()["notAfter"]),datetime.timezone.utc)
+              days=(expiry-datetime.datetime.now(datetime.timezone.utc)).total_seconds()/86400
+              print(f"TLS {host}: {days:.1f} days remaining, expires {expiry.isoformat()}")
+              if days<21: raise RuntimeError("SSL renewal needs attention: fewer than 21 days")
+          for path in ("/","/blog/website-with-chatgpt/","/ai/","/sitemap.xml","/robots.txt"):
+              with urllib.request.urlopen("https://"+domain+path,timeout=15,context=context) as response:
+                  if response.status!=200: raise RuntimeError(f"HTTP {response.status}: {path}")
+                  print("HTTPS OK",path)
+          for prefix in ("http://"+domain,"https://www."+domain):
+              with urllib.request.urlopen(prefix+"/blog/website-with-chatgpt/?utm_source=monitor",timeout=15,context=context) as response:
+                  u=urllib.parse.urlsplit(response.url)
+                  if response.status!=200 or u.scheme!="https" or u.hostname!=domain or u.port not in (443,None) or u.path!="/blog/website-with-chatgpt/" or u.query!="utm_source=monitor":
+                      raise RuntimeError("Redirect or query preservation failed")
+          print("Daily monitor passed. No analytics events submitted.")
+          PY

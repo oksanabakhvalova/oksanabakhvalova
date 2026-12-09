@@ -4,13 +4,6 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths:
-      - '.github/workflows/site-backup.yml'
-      - 'feed.xml'
-      - 'sitemap.xml'
-      - 'blog/**'
-      - 'templates/**'
-      - 'tools/generate_blog_indexes.py'
 
 permissions:
   contents: read
@@ -31,6 +24,8 @@ jobs:
             git diff -- feed.xml sitemap.xml blog/index.html
             exit 1
           fi
+      - name: Validate source links and SEO
+        run: python3 tools/audit_site.py
       - name: Create complete tracked-file snapshot
         run: |
           git archive --format=zip --output="$RUNNER_TEMP/oksanabakhvalova-site.zip" HEAD

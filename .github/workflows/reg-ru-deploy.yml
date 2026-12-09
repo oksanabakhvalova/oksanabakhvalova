@@ -23,6 +23,8 @@ jobs:
           persist-credentials: false
       - name: Validate article catalog, RSS and sitemap
         run: python3 tools/generate_blog_indexes.py --check
+      - name: Validate SEO, links and analytics source
+        run: python3 tools/audit_site.py
       - name: Publish only approved public files over verified FTPS
         env:
           FTP_SERVER: ${{ secrets.FTP_SERVER }}
@@ -147,31 +149,29 @@ jobs:
               if ftp is not None:
                   ftp.close()
 
-          # Test the new virtual host directly, without changing public DNS.
-          # The FTP server address may differ from the actual web virtual host IP.
+          # Direct HTTPS verification with hostname, SNI and trusted CA.
+          import tempfile
           paths = [name for name in files if name.endswith("index.html")] + [
               "assets/services.css", "assets/blog.css", "images/portrait.webp",
               "robots.txt", "sitemap.xml", "feed.xml", "404.html"]
           failures = []
-          for name in paths:
-              conn = http.client.HTTPConnection(web_ip, 80, timeout=12)
-              try:
+          with tempfile.TemporaryDirectory() as tmp:
+              output = Path(tmp) / "body"
+              for name in paths:
                   url = "/" + quote(name, safe="/")
-                  conn.request("GET", url, headers={"Host": DOMAIN, "Accept-Encoding": "identity", "Cache-Control": "no-cache"})
-                  response = conn.getresponse()
-                  data = response.read()
-                  if response.status != 200 or hashlib.sha256(data).hexdigest() != local_hash(name):
-                      failures.append((name, response.status))
+                  if name.endswith("index.html"):
+                      url = "/" + quote(name[:-len("index.html")], safe="/")
+                  result = subprocess.run(["curl", "--silent", "--show-error", "--fail",
+                      "--connect-timeout", "8", "--max-time", "25", "--resolve", DOMAIN+":443:37.140.192.44",
+                      "-o", str(output), "-w", "%{http_code}", "https://"+DOMAIN+url],
+                      capture_output=True, text=True)
+                  if result.returncode or result.stdout != "200" or not output.exists() or hashlib.sha256(output.read_bytes()).hexdigest() != local_hash(name):
+                      failures.append((url, result.stdout))
                   else:
-                      print(f"Direct HTTP verified: {url}", flush=True)
-              except Exception as exc:
-                  failures.append((name, type(exc).__name__))
-              finally:
-                  conn.close()
-          print(f"Direct HTTP checks: {len(paths)-len(failures)}/{len(paths)}", flush=True)
+                      print(f"Direct HTTPS verified: {url}", flush=True)
+          print(f"Direct HTTPS checks: {len(paths)-len(failures)}/{len(paths)}", flush=True)
           if failures:
-              print("::warning::FTPS upload verified, but direct HTTP preview needs separate verification (FTP and website IP may differ).")
-              for item in failures:
-                  print(f"Preview not confirmed: {item[0]} ({item[1]})")
+              print("HTTPS verification failed: " + repr(failures), flush=True)
+              sys.exit(1)
           print("No public DNS, SSL settings or GitHub Pages settings changed.", flush=True)
           PY
