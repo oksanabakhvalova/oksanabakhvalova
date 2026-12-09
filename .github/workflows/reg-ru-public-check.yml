@@ -1,0 +1,56 @@
+name: REG.RU - public migration check
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/reg-ru-public-check.yml'
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check public DNS, HTTPS, redirects and URL preservation
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import subprocess, socket, hashlib, pathlib, tempfile, re, sys
+          domain = "oksanabakhvalova.ru"
+          ip = "37.140.192.44"
+          failures = []
+          for ns in ["ns1.reg.ru","ns2.reg.ru","1.1.1.1","8.8.8.8"]:
+              for host, kind in [(domain,"A"),(domain,"AAAA"),("www."+domain,"CNAME")]:
+                  p = subprocess.run(["dig","@"+ns,host,kind,"+short","+time=3","+tries=1"],capture_output=True,text=True)
+                  answers = p.stdout.strip().splitlines()
+                  print(f"DNS {ns} {host} {kind}: {answers}",flush=True)
+                  expected = [ip] if kind=="A" else ([] if kind=="AAAA" else [domain+"."])
+                  if p.returncode or answers != expected:
+                      failures.append(f"DNS {ns} {host} {kind}")
+          checks = [("/", "index.html"),("/blog/website-with-chatgpt/","blog/website-with-chatgpt/index.html"),("/ai/","ai/index.html"),("/assets/services.css","assets/services.css"),("/robots.txt","robots.txt"),("/sitemap.xml","sitemap.xml"),("/feed.xml","feed.xml")]
+          with tempfile.TemporaryDirectory() as tmp:
+              out = pathlib.Path(tmp)/"body"
+              for path, file in checks:
+                  p=subprocess.run(["curl","-sS","--connect-timeout","8","--max-time","20","-o",str(out),"-w","%{http_code} %{remote_ip}","https://"+domain+path],capture_output=True,text=True)
+                  match=not p.returncode and p.stdout=="200 "+ip and out.exists() and out.read_bytes()==pathlib.Path(file).read_bytes()
+                  print(f"Public HTTPS {path}: {p.stdout}, exact match={match}",flush=True)
+                  if not match: failures.append("HTTPS "+path)
+              suffix="/blog/website-with-chatgpt/?utm_source=migration_check&utm_medium=test"
+              for prefix in ["http://"+domain,"http://www."+domain,"https://www."+domain]:
+                  p=subprocess.run(["curl","-sS","-L","--max-redirs","5","--connect-timeout","8","--max-time","25","-o",str(out),"-w","%{http_code} %{remote_ip} %{url_effective} %{num_redirects}",prefix+suffix],capture_output=True,text=True)
+                  fields=p.stdout.split()
+                  ok=not p.returncode and len(fields)==4 and fields[0]=="200" and fields[1]==ip and fields[2]=="https://"+domain+suffix and int(fields[3])>=1
+                  print(f"Redirect {prefix}: {p.stdout}, preserved={ok}",flush=True)
+                  if not ok: failures.append("redirect "+prefix)
+              p=subprocess.run(["curl","-sS","--max-time","15","-o",str(out),"-w","%{http_code} %{remote_ip}","https://"+domain+"/migration-check-nonexistent-404"],capture_output=True,text=True)
+              print("Missing page: "+p.stdout,flush=True)
+              if p.returncode or p.stdout!="404 "+ip: failures.append("404 status")
+          if failures:
+              print("Unconfirmed checks: "+", ".join(failures),flush=True)
+              sys.exit(1)
+          print("Public migration checks passed.",flush=True)
+          PY
