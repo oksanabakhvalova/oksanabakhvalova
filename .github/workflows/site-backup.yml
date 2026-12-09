@@ -6,6 +6,11 @@ on:
     branches: [main]
     paths:
       - '.github/workflows/site-backup.yml'
+      - 'feed.xml'
+      - 'sitemap.xml'
+      - 'blog/**'
+      - 'templates/**'
+      - 'tools/generate_blog_indexes.py'
 
 permissions:
   contents: read
