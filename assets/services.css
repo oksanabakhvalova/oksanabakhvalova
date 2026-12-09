@@ -373,3 +373,10 @@ svg { display: block; }
 #contact .instagram-note{font-size:12px;line-height:1.5;margin:8px 0 0;max-width:1050px}
 @media(max-width:1100px){#contact .contact-direct{gap:20px;padding:24px}}
 @media(max-width:760px){#contact .contact-layout{gap:10px}#contact .contact-direct{grid-template-columns:1fr;gap:22px;padding:22px}#contact .contact-main .value{font-size:26px}#contact .contact-main:nth-child(2) .value{font-size:20px}#contact .contact-directory{grid-template-columns:1fr;gap:10px}#contact .contact-group{padding:20px 22px}#contact .contact-group h3{font-size:18px;margin-bottom:14px}#contact .contact-list{column-gap:14px;row-gap:12px}#contact .contact-list a{font-size:15px}#contact .instagram-note{font-size:11px}}
+
+/* Mobile design tariffs: keep amounts and units together, let service names wrap. */
+@media(max-width:640px){
+ #design .design-price-grid .tariffs{table-layout:auto}
+ #design .design-price-grid .tariffs td:first-child{width:auto;overflow-wrap:anywhere}
+ #design .design-price-grid .tariffs td:last-child{white-space:nowrap;overflow-wrap:normal;width:1%;min-width:0}
+}
