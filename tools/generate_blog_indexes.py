@@ -149,7 +149,8 @@ def generate():
         keywords = article.get("keywords", [])
         if isinstance(keywords, str):
             keywords = [x.strip() for x in keywords.split(",")]
-        label = typography(" · ".join(keywords))
+        # Display categories as indivisible labels; leave RSS and schema keywords unchanged.
+        label = " · ".join(typography(keyword.replace("-", "\u2011").replace(" ", "\u00a0")) for keyword in keywords if keyword)
         date = f"{published.day} {months[published.month-1]} {published.year}"
         cards.append(f'<article class="journal-card"><p class="journal-kicker">{label}</p><h3><a href="{path}">{title}</a></h3><p>{description}</p><p class="journal-byline"><time datetime="{published.date().isoformat()}">{date}</time></p><div class="actions"><a class="button" href="{path}">Читать статью</a></div></article>')
         items.append({"@type": "ListItem", "position": position, "url": url, "name": article["headline"]})
