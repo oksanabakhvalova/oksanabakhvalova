@@ -314,7 +314,8 @@ svg { display: block; }
 .service-hero h1{font-size:clamp(36px,4.1vw,60px);line-height:1.08;letter-spacing:-.04em;margin:18px 0 24px}
 .service-hero .lead{max-width:60ch;margin-bottom:0}
 .service-hero .photo{aspect-ratio:1/1}
-.service-hero .photo img{object-fit:contain}
+.service-hero .photo{width:100%;background:transparent}
+.service-hero .photo img{object-fit:cover;object-position:center top}
 .service-kicker,.service-breadcrumb{font-size:var(--small);color:var(--muted)}
 .service-breadcrumb{margin-bottom:20px}
 .service-breadcrumb a{text-decoration:underline}
@@ -332,7 +333,9 @@ svg { display: block; }
 .service-faq details p{margin-top:12px;color:var(--muted)}
 .service-proof .grid{align-items:center}
 .service-proof .photo{aspect-ratio:3/2}
-.service-proof .photo img{object-fit:contain}
+.service-proof .photo img{object-fit:cover;object-position:center}
+.service-proof .photo:has(img[src$='/portrait.webp']){aspect-ratio:4/5;background:transparent}
+.service-proof .photo img[src$='/portrait.webp']{object-position:center top}
 .service-proof .letters{margin-top:24px;max-width:660px}
 .service-proof .letters .doc-image{background:var(--surface)}
 .service-related{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
