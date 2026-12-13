@@ -5,3 +5,28 @@
 
 /* Living-case timeline: native disclosure, no JavaScript. */
 .journal-history summary{cursor:pointer;line-height:1.55}.journal-history summary:focus-visible{outline:2px solid currentColor;outline-offset:5px}.journal-history[open] summary{margin-bottom:16px}.journal-step>ol{padding-left:24px}.journal-step>ol li+li{margin-top:10px}
+
+/* Editorial illustrations, native responsive tables and successive catalog entries. */
+.journal-card+.journal-card{margin-top:24px}
+.journal-prose #introduction{margin-top:0}
+.journal-prose .journal-figure{max-width:560px;margin:32px auto}
+.journal-figure img{display:block;max-width:100%;height:auto}
+.journal-figure figcaption,.journal-table caption{color:var(--muted);font-size:var(--small);line-height:1.55;margin-top:12px;text-align:left}
+.journal-table{border-collapse:collapse;table-layout:fixed;width:100%;margin:24px 0;font-size:var(--body);line-height:1.55;text-align:left}
+.journal-table caption{caption-side:bottom}
+.journal-table th,.journal-table td{border-bottom:1px solid var(--rule);padding:14px 12px;vertical-align:top;text-align:left;overflow-wrap:break-word}
+.journal-table thead th{background:var(--surface);font-weight:600}
+.journal-table tbody th{font-weight:600}
+.journal-checklist{margin:20px 0;padding-left:24px}
+.journal-prose .button{text-decoration:none}
+@media(max-width:640px){
+  .journal-table{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+  .journal-table thead{position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+  .journal-table tbody{display:grid;grid-row:1;gap:12px;min-width:0}
+  .journal-table tr{display:block;padding:14px 16px;background:var(--surface);min-width:0}
+  .journal-table tbody th,.journal-table td{display:block;border:0;padding:0;min-width:0}
+  .journal-table tbody th{font-size:var(--h4);margin-bottom:10px}
+  .journal-table td+td{margin-top:10px}
+  .journal-table td::before{content:attr(data-label);display:block;font-size:var(--small);font-weight:600;margin-bottom:3px}
+  .journal-table caption{display:block;grid-row:2;margin-top:0}
+}
