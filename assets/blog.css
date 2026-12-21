@@ -60,3 +60,15 @@
 
 /* SITE-TAGS-001: explicit news date line break in catalog */
 .journal-card .news-date-line{display:block}.journal-card .news-date-range{white-space:nowrap}
+
+/* Website case editorial layout: keep intro distinct from the grey table of contents. */
+.journal-case-intro{margin:34px 0 42px;padding:0;background:transparent;border:0}
+.journal-case-intro h2{margin:0 0 22px;line-height:1.2}
+.journal-case-intro h3{margin:32px 0 18px;line-height:1.25}
+.journal-case-intro p{margin:0 0 18px;line-height:1.75}
+.journal-toc h2{margin:0 0 18px;line-height:1.25}
+.journal-toc>p{margin:0 0 24px;line-height:1.7}
+.journal-toc ol{margin:0;padding-left:26px;line-height:1.65}
+.journal-toc li+li{margin-top:14px}
+.journal-toc a{display:inline-block;padding:3px 0;text-underline-offset:4px}
+@media(max-width:640px){.journal-case-intro{margin:28px 0 34px}.journal-case-intro h3{margin-top:26px}.journal-toc>p{margin-bottom:20px}}
