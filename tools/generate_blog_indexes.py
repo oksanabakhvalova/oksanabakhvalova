@@ -189,7 +189,7 @@ def generate():
     for position, (url, (article, published)) in enumerate(ordered, 1):
         path = escape(url[len(BASE):], quote=True)
         title = typography(article["headline"])
-        if article["headline"] in ("Новости недели 7–13 декабря 2026 года", "Новости недели 14–20 декабря 2026 года"):
+        if article["headline"].replace("\u00a0", " ") in ("Новости недели 7–13 декабря 2026 года", "Новости недели 14–20 декабря 2026 года"):
             # Preserve the headline text while moving the complete date to the next line.
             range_text = "7–13" if "7–13" in article["headline"] else "14–20"
             title = "Новости\u00a0недели" + '<span class="news-date-line">' + range_text + "\u00a0декабря\u00a02026\u00a0года" + "</span>"
