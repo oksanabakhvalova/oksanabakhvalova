@@ -57,3 +57,6 @@
 .journal-filter-status{font-size:13px;line-height:1.5;color:#505050;margin:16px 0 0}
 .journal-filters+.journal-card{margin-top:0}
 @media(max-width:640px){.journal-filters{padding:18px 0 22px;margin-bottom:28px}.journal-filter-options{gap:8px}.journal-filter{font-size:13px;padding:9px 12px;min-height:42px}}
+
+/* SITE-TAGS-001: explicit news date line break in catalog */
+.journal-card .news-date-line{display:block}.journal-card .news-date-range{white-space:nowrap}
