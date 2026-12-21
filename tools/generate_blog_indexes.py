@@ -189,6 +189,9 @@ def generate():
     for position, (url, (article, published)) in enumerate(ordered, 1):
         path = escape(url[len(BASE):], quote=True)
         title = typography(article["headline"])
+        if re.match(r"^Новости недели (?:7–13|14–20) декабря 2026 года$", article["headline"]):
+            title = re.sub(r"^(Новости(?:\\u00a0| )недели) ((?:7–13|14–20))(?:\\u00a0| )декабря(?:\\u00a0| )2026(?:\\u00a0| )года$",
+                lambda m: m.group(1) + '<span class="news-date-line"><span class="news-date-range">' + m.group(2) + '</span> декабря 2026 года</span>', title)
         description = typography(article["description"])
         keywords = article.get("keywords", [])
         if isinstance(keywords, str):
