@@ -72,3 +72,9 @@
 .journal-toc li+li{margin-top:14px}
 .journal-toc a{display:inline-block;padding:3px 0;text-underline-offset:4px}
 @media(max-width:640px){.journal-case-intro{margin:28px 0 34px}.journal-case-intro h3{margin-top:26px}.journal-toc>p{margin-bottom:20px}}
+
+/* Case opening: reduce the gap after the dark hero without changing other pages. */
+.journal-body:has(.journal-case-intro){padding-top:clamp(28px,3vw,42px)}
+.journal-case-intro{margin-top:0}
+.journal-case-intro h2{margin-bottom:20px}
+@media(max-width:640px){.journal-body:has(.journal-case-intro){padding-top:28px}.journal-case-intro{margin-top:0}}
