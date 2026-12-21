@@ -380,3 +380,9 @@ svg { display: block; }
  #design .design-price-grid .tariffs td:first-child{width:auto;overflow-wrap:anywhere}
  #design .design-price-grid .tariffs td:last-child{white-space:nowrap;overflow-wrap:normal;width:1%;min-width:0}
 }
+
+/* Related editorial links: consistent vertical rhythm on all viewports. */
+.editorial-related-links{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;margin-top:20px}
+.editorial-related-links p,.editorial-related-links p+p{margin:0;font-size:var(--body);line-height:1.4}
+.editorial-related-links a{display:inline;line-height:inherit;text-decoration:underline;text-underline-offset:4px;overflow-wrap:break-word}
+@media(max-width:640px){.editorial-related-links{gap:14px}.editorial-related-links p{line-height:1.4}}
