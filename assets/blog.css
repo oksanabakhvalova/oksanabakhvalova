@@ -31,3 +31,18 @@
   .journal-table td::before{content:attr(data-label);display:block;font-size:var(--small);font-weight:600;margin-bottom:3px}
   .journal-table caption{display:block;grid-row:2;margin-top:0}
 }
+
+/* SITE-TAGS-001: topic navigation, Inter Editorial 2.1 */
+.journal-kicker a{color:inherit;text-decoration:underline;text-underline-offset:3px;text-decoration-thickness:1px}
+.journal-kicker a:hover,.journal-kicker a:focus-visible{text-decoration-thickness:2px}
+.journal-kicker a:focus-visible,.journal-filter:focus-visible{outline:2px solid currentColor;outline-offset:3px}
+.journal-kicker [aria-hidden="true"]{margin:0 3px}
+.journal-filters{margin:0 0 28px;max-width:900px}
+.journal-filter-title{font-weight:600;margin-bottom:12px}
+.journal-filter-options{display:flex;flex-wrap:wrap;gap:8px}
+.journal-filter{appearance:none;font:inherit;font-size:var(--small);line-height:1.45;border:1px solid #505050;border-radius:2px;background:#fff;color:#121212;padding:9px 13px;cursor:pointer;min-height:40px}
+.journal-filter:hover{background:#f2f2f2}
+.journal-filter.is-active{background:#121212;color:#fff}
+.journal-filter-status{font-size:var(--small);color:var(--muted);margin:12px 0 0}
+.journal-card[hidden]{display:none!important}
+@media(max-width:640px){.journal-filter-options{gap:7px}.journal-filter{padding:9px 11px}}
