@@ -62,7 +62,13 @@
 .journal-card-grid .news-date-line{display:block}
 .journal-card-grid .news-date-range{white-space:nowrap}
 @media(max-width:760px){.journal-card-grid{grid-template-columns:1fr;gap:16px;margin-top:24px}.journal-card-grid>.journal-card{padding:clamp(20px,5vw,28px)}.journal-card-grid .journal-card h3{font-size:clamp(23px,5.6vw,29px)}}
-@media(max-width:640px){.journal-filters{margin:20px 0 24px}.journal-filter-options{flex-wrap:wrap;overflow:visible;gap:8px}.journal-filter{min-height:44px;padding:10px 13px}.journal-type{font-size:13px}.journal-card-grid .journal-content-type{font-size:11px}}
+@media(max-width:640px){
+.journal-filters{margin:20px 0 24px}
+.journal-filter-options{display:flex;flex-direction:row;flex-wrap:wrap;overflow:visible;overflow-x:visible;gap:8px;width:100%;max-width:100%;min-width:0}
+.journal-filter-options>.journal-filter{flex:0 1 auto;min-width:0;max-width:100%;min-height:44px;padding:10px 13px;white-space:normal;text-align:center;overflow-wrap:break-word}
+.journal-type{font-size:13px}
+.journal-card-grid .journal-content-type{font-size:11px}
+}
 @media(max-width:420px){.journal-type{font-size:12px;min-height:44px;padding:8px 3px}.journal-type-options{margin-bottom:22px}}
 
 /* Website case editorial layout: keep intro distinct from the grey table of contents. */
