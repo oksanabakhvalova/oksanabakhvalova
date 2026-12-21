@@ -46,3 +46,14 @@
 .journal-filter-status{font-size:var(--small);color:var(--muted);margin:12px 0 0}
 .journal-card[hidden]{display:none!important}
 @media(max-width:640px){.journal-filter-options{gap:7px}.journal-filter{padding:9px 11px}}
+
+/* SITE-TAGS-001 visual refinement: restrained topic toolbar and clear rhythm. */
+.journal-filters{margin:8px 0 36px;padding:20px 0 24px;border-top:1px solid #d8d8d8;border-bottom:1px solid #d8d8d8;max-width:900px}
+.journal-filter-title{font-size:clamp(15px,1.1vw,16px);font-weight:600;line-height:1.55;margin:0 0 14px}
+.journal-filter-options{gap:10px 8px;align-items:center}
+.journal-filter{font-family:inherit;font-weight:500;font-size:13px;letter-spacing:0;line-height:1.35;padding:10px 14px;min-height:42px;border:1px solid #d8d8d8;border-radius:2px;background:#fff;color:#121212;transition:background-color .15s ease,border-color .15s ease}
+.journal-filter:hover{background:#f2f2f2;border-color:#505050}
+.journal-filter.is-active,.journal-filter.is-active:hover{background:#121212;border-color:#121212;color:#fff}
+.journal-filter-status{font-size:13px;line-height:1.5;color:#505050;margin:16px 0 0}
+.journal-filters+.journal-card{margin-top:0}
+@media(max-width:640px){.journal-filters{padding:18px 0 22px;margin-bottom:28px}.journal-filter-options{gap:8px}.journal-filter{font-size:13px;padding:9px 12px;min-height:42px}}
