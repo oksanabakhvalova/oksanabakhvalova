@@ -14,6 +14,21 @@ BASE = "https://oksanabakhvalova.ru"
 ATOM = "http://www.w3.org/2005/Atom"
 SM = "http://www.sitemaps.org/schemas/sitemap/0.9"
 
+TAG_SLUGS = {"Маркетинг": "marketing", "Искусственный интеллект": "ai", "Веб-разработка": "web", "SMM": "smm", "SEO": "seo", "UX": "ux", "Образование": "education"}
+
+def tag_links(keywords):
+    links = []
+    for keyword in keywords:
+        normalized = keyword.replace("\u00a0", " ").replace("\u2011", "-").strip()
+        if normalized == "ИИ":
+            normalized = "Искусственный интеллект"
+        if normalized not in TAG_SLUGS:
+            raise ValueError(f"Unknown blog tag: {normalized!r}")
+        label = escape(normalized.replace("-", "\u2011").replace(" ", "\u00a0"))
+        slug = TAG_SLUGS[normalized]
+        links.append(f'<a href="/blog/?tag={slug}" data-blog-tag="{slug}">{label}</a>')
+    return ' <span aria-hidden="true">·</span> '.join(links)
+
 class Page(HTMLParser):
     def __init__(self, path):
         super().__init__(convert_charrefs=True)
@@ -106,6 +121,13 @@ def generate():
             if sum(json.loads(x).get("@type") in ("Article", "BlogPosting") for x in scripts) != 1:
                 raise ValueError(f"{relative}: expected one standalone Article/BlogPosting JSON-LD")
             source = re.sub(r'<script type="application/ld\+json">([\s\S]*?)</script>', update_publisher, source)
+            keywords = article.get("keywords", [])
+            if isinstance(keywords, str):
+                keywords = [x.strip() for x in keywords.split(",")]
+            source, kicker_count = re.subn(r'(<p class="journal-kicker">)[\s\S]*?(</p>)',
+                lambda m: m.group(1) + tag_links(keywords) + m.group(2), source, count=1)
+            if kicker_count != 1:
+                raise ValueError(f"{relative}: missing article tag kicker")
             article_outputs[relative.as_posix()] = source.encode("utf-8")
             for key in ("headline", "description", "datePublished", "dateModified"):
                 if not article.get(key):
@@ -172,9 +194,10 @@ def generate():
         if isinstance(keywords, str):
             keywords = [x.strip() for x in keywords.split(",")]
         # Display categories as indivisible labels; leave RSS and schema keywords unchanged.
-        label = " · ".join(typography(keyword.replace("-", "\u2011").replace(" ", "\u00a0")) for keyword in keywords if keyword)
+        label = tag_links(keywords)
         date = f"{published.day} {months[published.month-1]} {published.year}"
-        cards.append(f'<article class="journal-card"><p class="journal-kicker">{label}</p><h3><a href="{path}">{title}</a></h3><p>{description}</p><p class="journal-byline"><time datetime="{published.date().isoformat()}">{date}</time></p><div class="actions"><a class="button" href="{path}">Читать статью</a></div></article>')
+        tags = " ".join(TAG_SLUGS[k.replace("\u00a0", " ").replace("\u2011", "-").strip()] for k in keywords)
+        cards.append(f'<article class="journal-card" data-blog-tags="{tags}"><p class="journal-kicker">{label}</p><h3><a href="{path}">{title}</a></h3><p>{description}</p><p class="journal-byline"><time datetime="{published.date().isoformat()}">{date}</time></p><div class="actions"><a class="button" href="{path}">Читать статью</a></div></article>')
         items.append({"@type": "ListItem", "position": position, "url": url, "name": article["headline"]})
     start, end = "<!-- ARTICLES:START -->", "<!-- ARTICLES:END -->"
     if blog.count(start) != 1 or blog.count(end) != 1:
