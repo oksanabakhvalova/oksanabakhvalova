@@ -16,7 +16,14 @@
 .journal-table caption{caption-side:bottom}
 .journal-table th,.journal-table td{border-bottom:1px solid var(--rule);padding:14px 12px;vertical-align:top;text-align:left;overflow-wrap:break-word}
 .journal-table thead th{background:var(--surface);font-weight:600;border-top:1px solid var(--rule);border-bottom:1px solid var(--rule)}
-@media(min-width:641px){.journal-table thead th:first-child:nth-last-child(3){width:22%}.journal-table thead th:first-child:nth-last-child(2){width:66%}}
+/* Column proportions reflect content; mobile card layout stays independent. */
+@media(min-width:641px){
+  .journal-table--short-label thead th:first-child{width:25%}
+  .journal-table--label-description thead th:first-child{width:40%}
+  .journal-table--comparison thead th:first-child{width:22%}
+  .journal-table--instructions thead th:nth-child(-n+2){width:25%}
+  .journal-table--long-label thead th:first-child{width:66%}
+}
 .journal-table tbody th{font-weight:600}
 
 .journal-prose .button{text-decoration:none}
@@ -127,3 +134,8 @@
 .journal-related a{display:block;margin:10px 0}
 .journal-setup-steps{padding-left:24px;margin:18px 0 22px}
 @media(max-width:640px){.journal-diagram-grid--three{grid-template-columns:1fr}.journal-diagram-node{padding:14px}.journal-diagram-grid--two{gap:8px}.journal-info,.journal-related{padding:18px}.journal-interface-preview{padding:16px}}
+
+/* Shared code example, using the same neutral surface as information blocks. */
+.journal-prose pre.journal-code{background:var(--surface);color:inherit;margin:26px 0;padding:22px 24px;max-width:100%;min-width:0;box-sizing:border-box;overflow-x:auto;white-space:pre;font-size:var(--body);line-height:1.55;tab-size:2}
+.journal-code code{font-family:ui-monospace,SFMono-Regular,Consolas,"Liberation Mono",monospace;font-size:inherit;line-height:inherit;white-space:inherit;background:transparent;padding:0;color:inherit}
+@media(max-width:640px){.journal-prose pre.journal-code{padding:18px;font-size:var(--small)}}
