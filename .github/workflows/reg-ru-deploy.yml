@@ -39,7 +39,7 @@ jobs:
 
           DOMAIN = "oksanabakhvalova.ru"
           ROOT_FILES = {"index.html", "404.html", "apple-touch-icon.png", "favicon-96.png",
-                        "favicon.ico", "favicon.svg", "feed.xml", "robots.txt", "sitemap.xml", "mediakit.pdf"}
+                        "favicon.ico", "favicon.svg", "feed.xml", "robots.txt", "sitemap.xml", "mediakit.pdf", "BingSiteAuth.xml"}
           PUBLIC_DIRS = {"ai", "ai-corporate", "ai-creative", "ai-training", "assets", "blog", "corporate",
                          "design", "events", "images", "marketing", "public-speaking", "smm",
                          "speaker-club", "speaker", "websites"}
@@ -153,7 +153,7 @@ jobs:
           import tempfile
           paths = [name for name in files if name.endswith("index.html")] + [
               "assets/services.css", "assets/blog.css", "images/portrait.webp",
-              "robots.txt", "sitemap.xml", "feed.xml", "404.html"]
+              "robots.txt", "sitemap.xml", "feed.xml", "404.html", "BingSiteAuth.xml"]
           failures = []
           with tempfile.TemporaryDirectory() as tmp:
               output = Path(tmp) / "body"
