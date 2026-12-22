@@ -16,7 +16,7 @@
 .journal-table caption{caption-side:bottom}
 .journal-table th,.journal-table td{border-bottom:1px solid var(--rule);padding:14px 12px;vertical-align:top;text-align:left;overflow-wrap:break-word}
 .journal-table thead th{background:var(--surface);font-weight:600;border-top:1px solid var(--rule);border-bottom:1px solid var(--rule)}
-/* Column proportions reflect content; mobile card layout stays independent. */
+/* Column proportions reflect content. */
 @media(min-width:641px){
   .journal-table--short-label thead th:first-child{width:25%}
   .journal-table--label-description thead th:first-child{width:40%}
@@ -28,15 +28,14 @@
 
 .journal-prose .button{text-decoration:none}
 @media(max-width:640px){
-  .journal-table{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
-  .journal-table thead{position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-  .journal-table tbody{display:grid;grid-row:1;gap:12px;min-width:0}
-  .journal-table tr{display:block;padding:14px 16px;background:var(--surface);min-width:0}
-  .journal-table tbody th,.journal-table td{display:block;border:0;padding:0;min-width:0}
-  .journal-table tbody th{font-size:var(--h4);padding-bottom:10px;border-bottom:1px solid var(--rule);margin-bottom:10px}
-  .journal-table td+td{margin-top:10px;padding-top:10px;border-top:1px solid var(--rule)}
-  .journal-table td::before{content:attr(data-label);display:block;font-size:var(--small);font-weight:600;margin-bottom:3px}
-  .journal-table caption{display:block;grid-row:2;margin-top:0}
+  .journal-table{font-size:var(--small);line-height:1.45}
+  .journal-table th,.journal-table td{padding:10px 8px;overflow-wrap:anywhere}
+  .journal-table--short-label thead th:first-child{width:25%}
+  .journal-table--label-description thead th:first-child{width:40%}
+  .journal-table:has(thead tr>:nth-child(3)){display:block;overflow-x:auto;max-width:100%;overscroll-behavior-inline:contain}
+  .journal-table:has(thead tr>:nth-child(3)) th,.journal-table:has(thead tr>:nth-child(3)) td{min-width:130px}
+  .journal-table:has(thead tr>:nth-child(3)) th:last-child,.journal-table:has(thead tr>:nth-child(3)) td:last-child{min-width:180px}
+  .journal-toc a{display:inline;padding:0}
 }
 
 /* Editorial catalog: format, topic filters and responsive cards. */
@@ -88,6 +87,7 @@
 .journal-toc ol{margin:0;padding-left:26px;line-height:1.65}
 .journal-toc li+li{margin-top:14px}
 .journal-toc a{display:inline-block;padding:3px 0;text-underline-offset:4px}
+@media(max-width:640px){.journal-toc a{display:inline;padding:0}}
 @media(max-width:640px){.journal-case-intro{margin:28px 0 34px}.journal-case-intro h3{margin-top:26px}.journal-toc>p{margin-bottom:20px}}
 
 /* Case opening: reduce the gap after the dark hero without changing other pages. */
