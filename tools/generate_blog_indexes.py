@@ -201,7 +201,7 @@ def generate():
         label = tag_links(keywords)
         date = f"{published.day} {months[published.month-1]} {published.year}"
         tags = " ".join(TAG_SLUGS[k.replace("\u00a0", " ").replace("\u2011", "-").strip()] for k in keywords)
-        content_types = ("news" if "/marketing-ai-news-" in url else "article case" if "/website-with-chatgpt/" in url else "article")
+        content_types = ("news" if "/marketing-ai-news-" in url else "article case" if any(slug in url for slug in ("/website-with-chatgpt/", "/chatgpt-projects-and-automation/")) else "article")
         type_label = "Новости" if content_types == "news" else "Статья · Кейс" if content_types == "article case" else "Статья"
         cards.append(f'<article class="journal-card" data-blog-tags="{tags}" data-content-types="{content_types}"><p class="journal-content-type">{type_label}</p><p class="journal-kicker">{label}</p><h3><a href="{path}">{title}</a></h3><p>{description}</p><p class="journal-byline"><time datetime="{published.date().isoformat()}">{date}</time></p><div class="actions"><a class="button" href="{path}">Читать статью</a></div></article>')
         items.append({"@type": "ListItem", "position": position, "url": url, "name": article["headline"]})
