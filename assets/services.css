@@ -386,3 +386,9 @@ svg { display: block; }
 .editorial-related-links p,.editorial-related-links p+p{margin:0;font-size:var(--body);line-height:1.4}
 .editorial-related-links a{display:inline;line-height:inherit;text-decoration:underline;text-underline-offset:4px;overflow-wrap:break-word}
 @media(max-width:640px){.editorial-related-links{gap:14px}.editorial-related-links p{line-height:1.4}}
+
+/* Mobile header: fixed viewport positioning, with its original space reserved. */
+@media(max-width:640px){
+ body:has(> .header){padding-top:var(--header)}
+ body > .header{position:fixed;top:0;left:0;right:0;width:100%;}
+}
