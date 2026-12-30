@@ -14,7 +14,7 @@ jobs:
     timeout-minutes: 5
     steps:
       - name: Checkout exact revision
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
         with:
           persist-credentials: false
       - name: Validate catalog, RSS, sitemap and article CTA
@@ -32,7 +32,7 @@ jobs:
           unzip -tq "$RUNNER_TEMP/oksanabakhvalova-site.zip"
           sha256sum "$RUNNER_TEMP/oksanabakhvalova-site.zip"
       - name: Store downloadable snapshot
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: oksanabakhvalova-site-backup
           path: ${{ runner.temp }}/oksanabakhvalova-site.zip
