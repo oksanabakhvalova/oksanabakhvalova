@@ -96,6 +96,24 @@ jobs:
                       ftp.cwd(root)
                   created.add(directory)
 
+          def connect_ftps(host, user, password, expected_root=None):
+              connection = ftplib.FTP_TLS(context=ssl.create_default_context(), timeout=45)
+              try:
+                  connection.connect(host, 21)
+                  connection.auth()
+                  connection.login(user, password)
+                  connection.prot_p()
+                  connection.set_pasv(True)
+                  directory = connection.pwd()
+                  if directory != "/" and not directory.rstrip("/").endswith("/www/" + DOMAIN):
+                      raise RuntimeError("Unexpected FTP root")
+                  if expected_root is not None and directory != expected_root:
+                      raise RuntimeError("FTP root changed after reconnect")
+                  return connection, directory
+              except Exception:
+                  connection.close()
+                  raise
+
           stage = "configuration"
           ftp = None
           active_temp = None
@@ -104,38 +122,53 @@ jobs:
               if not all((host, user, password)):
                   raise RuntimeError("Missing connection setting")
               stage = "secure connection"
-              ftp = ftplib.FTP_TLS(context=ssl.create_default_context(), timeout=45)
-              ftp.connect(host, 21)
-              ftp.auth()
-              ftp.login(user, password)
-              ftp.prot_p()
-              ftp.set_pasv(True)
-              root = ftp.pwd()
-              if root != "/" and not root.rstrip("/").endswith("/www/" + DOMAIN):
-                  raise RuntimeError("Unexpected FTP root")
-              web_ip = ftp.sock.getpeername()[0]
+              ftp, root = connect_ftps(host, user, password)
               print("FTPS authenticated; scoped directory accepted", flush=True)
-              stage = "upload and read-back verification"
               created = set()
               uploaded = unchanged = 0
               for name in files:
                   digest = local_hash(name)
-                  ensure_dir(ftp, name, created)
-                  if remote_hash(ftp, name, missing_ok=True) == digest:
-                      unchanged += 1
-                      continue
-                  p = PurePosixPath(name)
-                  active_temp = (p.parent / (".deploy-" + uuid.uuid4().hex + ".tmp")).as_posix()
-                  with open(name, "rb") as stream:
-                      ftp.storbinary("STOR " + active_temp, stream, blocksize=131072)
-                  if remote_hash(ftp, active_temp) != digest:
-                      raise RuntimeError("Temporary upload checksum mismatch")
-                  ftp.rename(active_temp, name)
-                  active_temp = None
-                  if remote_hash(ftp, name) != digest:
-                      raise RuntimeError("Published file checksum mismatch")
-                  uploaded += 1
-                  print(f"Verified upload: {name}", flush=True)
+                  for attempt in range(2):
+                      try:
+                          stage = "directory check: " + name
+                          ensure_dir(ftp, name, created)
+                          stage = "remote checksum: " + name
+                          if remote_hash(ftp, name, missing_ok=True) == digest:
+                              unchanged += 1
+                              break
+                          p = PurePosixPath(name)
+                          active_temp = (p.parent / (".deploy-" + uuid.uuid4().hex + ".tmp")).as_posix()
+                          stage = "temporary upload: " + name
+                          with open(name, "rb") as stream:
+                              ftp.storbinary("STOR " + active_temp, stream, blocksize=131072)
+                          stage = "temporary checksum: " + name
+                          if remote_hash(ftp, active_temp) != digest:
+                              raise RuntimeError("Temporary upload checksum mismatch")
+                          stage = "atomic rename: " + name
+                          ftp.rename(active_temp, name)
+                          active_temp = None
+                          stage = "published checksum: " + name
+                          if remote_hash(ftp, name) != digest:
+                              raise RuntimeError("Published file checksum mismatch")
+                          uploaded += 1
+                          print(f"Verified upload: {name}", flush=True)
+                          break
+                      except (TimeoutError, ConnectionError, EOFError, ftplib.error_temp) as exc:
+                          if attempt:
+                              raise
+                          print(f"Transient FTPS failure at {stage}: {type(exc).__name__}; reconnecting once", flush=True)
+                          ftp.close()
+                          ftp = None
+                          stage = "secure reconnect: " + name
+                          ftp, _ = connect_ftps(host, user, password, root)
+                          if active_temp is not None:
+                              try:
+                                  ftp.delete(active_temp)
+                              except ftplib.error_perm as cleanup_error:
+                                  if not str(cleanup_error).startswith("550"):
+                                      raise
+                              active_temp = None
+                          # Recheck the public hash before uploading again.
               print(f"FTPS complete: {uploaded} uploaded, {unchanged} unchanged, {len(files)} verified", flush=True)
           except Exception as exc:
               if ftp is not None and active_temp is not None:
