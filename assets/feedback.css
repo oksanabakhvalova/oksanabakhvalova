@@ -1,0 +1,22 @@
+/* FEEDBACK-001. Scoped to article discussion and moderation. */
+.article-feedback{margin-top:48px;padding-top:32px;border-top:1px solid #d8d8d8;color:#121212;max-width:100%;min-width:0}
+.article-feedback h2{margin-bottom:20px}
+.article-feedback .feedback-actions{display:flex;flex-wrap:wrap;gap:12px;margin:0 0 28px}
+.article-feedback .feedback-action{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:44px;padding:8px 18px;font:inherit;font-weight:600;background:white;color:#121212;border:1px solid #121212;border-radius:2px;cursor:pointer}
+.article-feedback .feedback-action[aria-pressed=true]{background:#121212;color:white}
+.article-feedback .feedback-action:disabled{opacity:.55;cursor:default}
+.article-feedback .feedback-status{font-size:var(--small,14px);color:#505050;min-height:1.5em;margin:12px 0}
+.article-feedback form,.feedback-admin form{display:grid;gap:12px;margin:20px 0;max-width:100%}
+.article-feedback label,.feedback-admin label{display:grid;gap:6px;font-size:var(--small,14px);font-weight:600}
+.article-feedback input:not([type=checkbox]),.article-feedback textarea,.feedback-admin input:not([type=hidden]),.feedback-admin textarea{width:100%;padding:12px;min-width:0;border:1px solid #bcbcbc;background:#fff;color:#121212;font:inherit;border-radius:2px}
+.article-feedback textarea,.feedback-admin textarea{resize:vertical}
+.article-feedback .feedback-consent{display:flex;gap:10px;align-items:flex-start;font-weight:400}
+.article-feedback .feedback-consent input{flex:0 0 auto;margin-top:3px;accent-color:#121212}
+.article-feedback .feedback-trap{position:absolute;left:-10000px;top:auto;width:1px;height:1px;overflow:hidden}
+.article-feedback .feedback-comment,.feedback-admin-card{padding:20px 0;border-top:1px solid #d8d8d8;overflow-wrap:anywhere}
+.article-feedback .feedback-message,.feedback-admin .feedback-message{white-space:pre-wrap;overflow-wrap:anywhere}
+.article-feedback .feedback-reply{margin:16px 0 0;padding-left:16px;border-left:2px solid #d8d8d8}
+.article-feedback .feedback-date{font-size:var(--caption,13px);color:#505050}
+.article-feedback .feedback-help{color:#505050;font-size:var(--small,14px)}
+@media(max-width:640px){.article-feedback{margin-top:32px;padding-top:24px}.article-feedback .button{width:100%;max-width:none}}
+.article-feedback [hidden]{display:none!important}
