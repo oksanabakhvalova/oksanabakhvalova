@@ -1,0 +1,194 @@
+name: REG.RU - one-time www HTTPS repair
+on:
+  push:
+    branches: [technical/www-https-repair-20261230]
+    paths: ['.github/workflows/one-time-www-https-repair.yml']
+permissions: {}
+concurrency:
+  group: reg-ru-oksanabakhvalova-production
+  cancel-in-progress: false
+jobs:
+  check-and-repair:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Inspect scoped config and repair only the exact old www rule
+        env:
+          FTP_SERVER: ${{ secrets.FTP_SERVER }}
+          FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
+          FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
+        run: |
+          python3 - <<'PY'
+          import ftplib, hashlib, io, os, re, ssl, subprocess, sys, time, uuid
+          
+          DOMAIN = "oksanabakhvalova.ru"
+          IP = "37.140.192.44"
+          CTX = ssl.create_default_context()
+          PATHS = ("/", "/blog/website-with-chatgpt/?utm_source=monitor")
+          LIMIT = 131072
+          ROOT = None
+          def connect():
+              global ROOT
+              f = ftplib.FTP_TLS(context=CTX, timeout=30)
+              try:
+                  f.connect(os.environ["FTP_SERVER"], 21)
+                  f.auth()
+                  f.login(os.environ["FTP_USERNAME"], os.environ["FTP_PASSWORD"])
+                  f.prot_p()
+                  f.set_pasv(True)
+                  root = f.pwd()
+                  if root != "/" and not root.rstrip("/").endswith("/www/" + DOMAIN):
+                      raise RuntimeError("Unexpected FTPS scope")
+                  if ROOT is not None and ROOT != root:
+                      raise RuntimeError("FTPS scope changed")
+                  ROOT = root
+                  return f
+              except Exception:
+                  f.close()
+                  raise
+          
+          def retrieve(f, name):
+              data = io.BytesIO()
+              def append(chunk):
+                  if data.tell() + len(chunk) > LIMIT:
+                      raise RuntimeError("Config exceeds safe size limit")
+                  data.write(chunk)
+              f.retrbinary("RETR " + name, append)
+              return data.getvalue()
+          
+          def sha(data):
+              return hashlib.sha256(data).hexdigest()
+          
+          def http(host, path, scheme="https", body=False):
+              port = 443 if scheme == "https" else 80
+              with __import__("tempfile").TemporaryDirectory() as d:
+                  target = os.path.join(d, "response")
+                  args = ["curl", "--silent", "--show-error", "--connect-timeout", "6", "--max-time", "20",
+                          "--resolve", f"{host}:{port}:{IP}", "-o", target, "-w", "%{http_code}\t%{redirect_url}",
+                          f"{scheme}://{host}{path}"]
+                  result = subprocess.run(args, capture_output=True, text=True, check=True)
+                  status, location = result.stdout.split("\t", 1)
+                  if body:
+                      with open(target, "rb") as stream:
+                          return int(status), location, hashlib.file_digest(stream, "sha256").hexdigest()
+                  return int(status), location
+          
+          def baseline():
+              digests = {}
+              redirects = []
+              for path in PATHS:
+                  status, _, digest = http(DOMAIN, path, body=True)
+                  if status != 200:
+                      raise RuntimeError("Apex HTTPS not healthy; no change")
+                  digests[path] = digest
+                  code, dest = http("www." + DOMAIN, path)
+                  expected = "https://" + DOMAIN + path
+                  old = "http://" + DOMAIN + path
+                  print(f"Before: HTTPS www {path} -> {code} {dest}", flush=True)
+                  if code not in (301, 308) or dest not in (old, expected):
+                      raise RuntimeError("Unexpected www redirect; no change")
+                  redirects.append(dest == old)
+              return digests, any(redirects)
+          
+          def check(digests):
+              for path in PATHS:
+                  code, dest = http("www." + DOMAIN, path)
+                  print(f"After: HTTPS www {path} -> {code} {dest}", flush=True)
+                  if code not in (301, 308) or dest != "https://" + DOMAIN + path:
+                      return False
+                  code, _, digest = http(DOMAIN, path, body=True)
+                  if code != 200 or digest != digests[path]:
+                      return False
+              return True
+          
+          def read_with_retry():
+              for attempt in range(2):
+                  f = None
+                  try:
+                      f = connect()
+                      return retrieve(f, ".htaccess")
+                  except (TimeoutError, ConnectionError, EOFError, ftplib.error_temp) as e:
+                      print("Read config transient failure:", type(e).__name__, flush=True)
+                      if attempt: raise
+                  finally:
+                      if f: f.close()
+          
+          def replace_checked(expected, updated):
+              temp = ".htaccess.okb-" + uuid.uuid4().hex
+              f = None
+              try:
+                  f = connect()
+                  if retrieve(f, ".htaccess") != expected:
+                      raise RuntimeError("Config changed concurrently; no overwrite")
+                  # Confirm that this exact staging path is not publicly readable
+                  # before uploading any server configuration bytes.
+                  f.storbinary("STOR " + temp, io.BytesIO(b"# Temporary protected staging\n"))
+                  code, _ = http(DOMAIN, "/" + temp)
+                  if code not in (403, 404):
+                      raise RuntimeError("Staging path is not demonstrably protected")
+                  f.storbinary("STOR " + temp, io.BytesIO(updated))
+                  if retrieve(f, temp) != updated:
+                      raise RuntimeError("Staged config checksum mismatch")
+                  if retrieve(f, ".htaccess") != expected:
+                      raise RuntimeError("Config changed concurrently; no overwrite")
+                  f.rename(temp, ".htaccess")
+                  if retrieve(f, ".htaccess") != updated:
+                      raise RuntimeError("Published config checksum mismatch")
+              finally:
+                  if f:
+                      try: f.delete(temp)
+                      except Exception: pass
+                      f.close()
+          
+          def main():
+              digests, needs_change = baseline()
+              if not needs_change:
+                  print("ALREADY_CORRECT: no server modification", flush=True)
+                  return
+              try:
+                  original = read_with_retry()
+              except ftplib.error_perm as e:
+                  if str(e).startswith("550"):
+                      print("NO_ACCESSIBLE_HTACCESS: no server modification; inspect ispmanager redirect", flush=True)
+                      return
+                  raise
+              print("Existing config SHA256:", sha(original), flush=True)
+              lines = original.splitlines(keepends=True)
+              cond = re.compile(rb"[ \t]*RewriteCond[ \t]+%\{HTTP_HOST\}[ \t]+\^www\\?\.oksanabakhvalova\\?\.ru\$[ \t]+\[NC\][ \t]*", re.I)
+              rule = re.compile(rb"[ \t]*RewriteRule[ \t]+\S+[ \t]+http://oksanabakhvalova\.ru(?:/\$1|%\{REQUEST_URI\})[ \t]+\[(?:R=301,L|L,R=301)\][ \t]*", re.I)
+              matches = [i for i in range(1,len(lines)) if cond.fullmatch(lines[i-1].rstrip(b"\r\n")) and rule.fullmatch(lines[i].rstrip(b"\r\n"))]
+              if len(matches) != 1:
+                  print("NO_UNAMBIGUOUS_RULE: no server modification; inspect ispmanager redirect", flush=True)
+                  return
+              i = matches[0]
+              lines[i] = lines[i].replace(b"http://oksanabakhvalova.ru", b"https://oksanabakhvalova.ru", 1)
+              updated = b"".join(lines)
+              if updated == original:
+                  raise RuntimeError("No exact substitution; no change")
+              print("Proposed config SHA256:", sha(updated), flush=True)
+              try:
+                  replace_checked(original, updated)
+                  if not check(digests):
+                      raise RuntimeError("Redirect or unchanged-page verification failed")
+                  print("REDIRECT_REPAIRED: exact matched rule changed; root, article, query and page hashes verified", flush=True)
+              except Exception as error:
+                  print("Repair not verified:", type(error).__name__, flush=True)
+                  current = read_with_retry()
+                  if current == updated:
+                      replace_checked(updated, original)
+                      if read_with_retry() != original:
+                          raise RuntimeError("ROLLBACK_NOT_VERIFIED")
+                      print("ROLLED_BACK: original config restored and verified", flush=True)
+                  elif current == original:
+                      print("UNCHANGED: original config verified", flush=True)
+                  else:
+                      raise RuntimeError("Concurrent config change detected; no blind rollback")
+                  raise
+          
+          if __name__ == "__main__":
+              try:
+                  main()
+              except Exception as e:
+                  print("ONE_TIME_CHECK_FAILED:", type(e).__name__, str(e) if isinstance(e, RuntimeError) else "", flush=True)
+                  sys.exit(1)
+          PY
