@@ -19,6 +19,14 @@ jobs:
           persist-credentials: false
       - name: Check public website, DNS, redirects and project availability
         run: python3 tools/audit_site.py --live
+  diagnose:
+    # Read-only diagnostics must remain available when a deployment fails.
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+          persist-credentials: false
       - name: Inspect legacy routes and crawler user-agent responses
-        if: always()
         run: python3 tools/inspect_legacy_routes.py
