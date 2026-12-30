@@ -1,0 +1,93 @@
+name: REG.RU - feedback PHP capability check
+on:
+  push:
+    branches: [technical/feedback-capability-20261230]
+    paths: ['.github/workflows/feedback-php-capability.yml']
+permissions: {}
+concurrency:
+  group: reg-ru-oksanabakhvalova-production
+  cancel-in-progress: false
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 7
+    steps:
+      - name: Test minimal temporary PHP response and remove probe
+        env:
+          FTP_SERVER: ${{ secrets.FTP_SERVER }}
+          FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
+          FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
+        run: |
+          python3 - <<'PY'
+          import ftplib, io, json, os, ssl, subprocess, time, uuid
+          domain = "oksanabakhvalova.ru"
+          ip = "37.140.192.44"
+          context = ssl.create_default_context()
+          name = "okb-capability-" + uuid.uuid4().hex + ".php"
+          body = b"""<?php
+          header('Content-Type: application/json; charset=utf-8');
+          header('Cache-Control: no-store');
+          echo json_encode(['php_executed'=>true,'php_supported'=>PHP_VERSION_ID>=80200,'pdo_mysql'=>extension_loaded('pdo_mysql'),'pdo_sqlite'=>extension_loaded('pdo_sqlite'),'mbstring'=>extension_loaded('mbstring'),'session'=>extension_loaded('session'),'openssl'=>extension_loaded('openssl'),'mail_callable'=>function_exists('mail')]);
+          """
+          root = None
+          def connect():
+              global root
+              f = ftplib.FTP_TLS(context=context, timeout=30)
+              try:
+                  f.connect(os.environ["FTP_SERVER"],21)
+                  f.auth()
+                  f.login(os.environ["FTP_USERNAME"],os.environ["FTP_PASSWORD"])
+                  f.prot_p()
+                  f.set_pasv(True)
+                  d=f.pwd()
+                  if d!="/" and not d.rstrip("/").endswith("/www/"+domain):
+                      raise RuntimeError("Unexpected FTPS scope")
+                  if root is not None and d!=root:raise RuntimeError("Scope changed")
+                  root=d
+                  return f
+              except Exception:
+                  f.close()
+                  raise
+          def http():
+              return subprocess.run(["curl","--silent","--show-error","--connect-timeout","8","--max-time","20","--resolve",f"{domain}:443:{ip}","-w","\n%{http_code}",f"https://{domain}/{name}"],capture_output=True,check=True)
+          f=None
+          uploaded=False
+          try:
+              f=connect()
+              before=http().stdout.rsplit(b"\n",1)[-1]
+              if before not in (b"403",b"404"):raise RuntimeError("Probe path not empty")
+              uploaded=True
+              f.storbinary("STOR "+name,io.BytesIO(body))
+              result=http().stdout
+              data,status=result.rsplit(b"\n",1)
+              if status==b"200":
+                  try:
+                      values=json.loads(data)
+                      keys=("php_executed","php_supported","pdo_mysql","pdo_sqlite","mbstring","session","openssl","mail_callable")
+                      if not isinstance(values,dict) or set(values)!=set(keys) or any(type(values[k]) is not bool for k in keys):
+                          raise ValueError()
+                      print("CAPABILITY_RESULT",json.dumps(values),flush=True)
+                  except (ValueError,TypeError):
+                      print("CAPABILITY_RESULT PHP execution not confirmed; no configuration or database touched",flush=True)
+              else:
+                  print("CAPABILITY_RESULT HTTP",status.decode("ascii","replace"),flush=True)
+          finally:
+              if f:f.close()
+              if uploaded:
+                  for attempt in range(2):
+                      c=None
+                      try:
+                          c=connect()
+                          try:c.delete(name)
+                          except ftplib.error_perm as e:
+                              if not str(e).startswith("550"):raise
+                          if http().stdout.rsplit(b"\n",1)[-1] not in (b"403",b"404"):
+                              raise RuntimeError("Probe cleanup HTTP check failed")
+                          print("PROBE_REMOVED: confirmed 403/404; no persistent files, database changes or mail",flush=True)
+                          break
+                      except Exception:
+                          if attempt:raise
+                          time.sleep(2)
+                      finally:
+                          if c:c.close()
+          PY
