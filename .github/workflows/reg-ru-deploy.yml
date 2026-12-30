@@ -40,7 +40,7 @@ jobs:
           DOMAIN = "oksanabakhvalova.ru"
           ROOT_FILES = {"index.html", "404.html", "apple-touch-icon.png", "favicon-96.png",
                         "favicon.ico", "favicon.svg", "feed.xml", "robots.txt", "sitemap.xml", "mediakit.pdf", "BingSiteAuth.xml"}
-          PUBLIC_DIRS = {"ai", "ai-corporate", "ai-creative", "ai-training", "assets", "blog", "corporate",
+          PUBLIC_DIRS = {"afisha", "ai", "ai-corporate", "ai-creative", "ai-training", "assets", "blog", "corporate",
                          "design", "events", "images", "marketing", "public-speaking", "smm",
                          "speaker-club", "speaker", "websites"}
           EXTENSIONS = {".html", ".css", ".js", ".mjs", ".png", ".jpg", ".jpeg", ".gif", ".svg", ".webp",
