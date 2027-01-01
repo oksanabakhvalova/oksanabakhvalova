@@ -2,6 +2,8 @@ name: Site backup and editorial validation
 
 on:
   workflow_dispatch:
+  pull_request:
+    branches: [main]
   push:
     branches: [main]
 
@@ -24,14 +26,21 @@ jobs:
             git diff -- feed.xml sitemap.xml blog/index.html
             exit 1
           fi
+      - name: Test RSS export
+        run: |
+          if [ -f tools/test_rss_export.py ]; then
+            python3 -m unittest discover -s tools -p test_rss_export.py
+          fi
       - name: Validate source links and SEO
         run: python3 tools/audit_site.py
       - name: Create complete tracked-file snapshot
+        if: github.event_name != 'pull_request'
         run: |
           git archive --format=zip --output="$RUNNER_TEMP/oksanabakhvalova-site.zip" HEAD
           unzip -tq "$RUNNER_TEMP/oksanabakhvalova-site.zip"
           sha256sum "$RUNNER_TEMP/oksanabakhvalova-site.zip"
       - name: Store downloadable snapshot
+        if: github.event_name != 'pull_request'
         uses: actions/upload-artifact@v6
         with:
           name: oksanabakhvalova-site-backup
