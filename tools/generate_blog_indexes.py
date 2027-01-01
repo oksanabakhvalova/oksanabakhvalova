@@ -14,6 +14,209 @@ BASE = "https://oksanabakhvalova.ru"
 ATOM = "http://www.w3.org/2005/Atom"
 SM = "http://www.sitemaps.org/schemas/sitemap/0.9"
 
+
+# RSS uses the same canonical editorial HTML as the site. No second feed or
+# independent copy of the article. The source HTML is never rewritten here.
+CONTENT_NS = "http://purl.org/rss/1.0/modules/content/"
+RSS_VOID = {"area", "base", "br", "col", "embed", "hr", "img", "input",
+            "link", "meta", "param", "source", "track", "wbr"}
+RSS_INLINE = {"a", "b", "strong", "em", "i", "s", "del", "u", "span",
+              "code", "small", "sup", "sub", "br", "img"}
+RSS_SKIP = {"script", "style", "nav", "noscript", "form", "button", "iframe"}
+RSS_IMAGES = {".png": "image/png", ".jpg": "image/jpeg",
+              ".jpeg": "image/jpeg", ".webp": "image/webp", ".gif": "image/gif"}
+
+class RssNode:
+    def __init__(self, tag, attrs=()):
+        self.tag, self.attrs, self.children = tag, dict(attrs), []
+
+class RssFragment(HTMLParser):
+    def __init__(self, source):
+        super().__init__(convert_charrefs=True)
+        self.root = RssNode("root")
+        self.stack = [self.root]
+        self.feed(source)
+        self.close()
+        if len(self.stack) != 1:
+            raise ValueError("Unclosed editorial HTML in RSS")
+
+    def handle_starttag(self, tag, attrs):
+        node = RssNode(tag, attrs)
+        self.stack[-1].children.append(node)
+        if tag not in RSS_VOID:
+            self.stack.append(node)
+
+    def handle_startendtag(self, tag, attrs):
+        self.handle_starttag(tag, attrs)
+        if tag not in RSS_VOID:
+            self.handle_endtag(tag)
+
+    def handle_endtag(self, tag):
+        if tag in RSS_VOID:
+            return
+        if len(self.stack) == 1 or self.stack[-1].tag != tag:
+            raise ValueError(f"Unbalanced editorial tag in RSS: {tag}")
+        self.stack.pop()
+
+    def handle_data(self, data):
+        self.stack[-1].children.append(data)
+
+def rss_descendants(node, tag):
+    for child in node.children:
+        if isinstance(child, RssNode):
+            if child.tag == tag:
+                yield child
+            yield from rss_descendants(child, tag)
+
+def rss_plain(node):
+    if isinstance(node, str):
+        return node
+    return "".join(rss_plain(c) for c in node.children)
+
+def rss_target(raw, url, campaign, track=False):
+    from urllib.parse import urljoin, urlsplit, unquote_plus, urlencode, urlunsplit
+    if not raw:
+        return None
+    target = urljoin(url, raw.strip())
+    p = urlsplit(target)
+    if p.scheme not in ("http", "https") or not p.netloc or p.username or p.password:
+        return None
+    if track and p.hostname == urlsplit(BASE).hostname and p.port in (None, 80, 443):
+        fields = [x for x in p.query.split("&") if x and
+                  not unquote_plus(x.split("=", 1)[0]).lower().startswith("utm_")]
+        fields.append(urlencode({"utm_source": "dzen", "utm_medium": "referral",
+                                "utm_campaign": campaign, "utm_content": "article"}))
+        target = urlunsplit(("https", urlsplit(BASE).netloc, p.path, "&".join(fields), p.fragment))
+    return target
+
+def rss_body(source, url):
+    slug = url.rstrip("/").rsplit("/", 1)[-1]
+    campaign = "weekly-news-" + slug[len("marketing-ai-news-"):] if slug.startswith("marketing-ai-news-") else slug
+    matches = re.findall(r'<article\b[^>]*\bid="article"[^>]*>([\s\S]*?)</article>', source)
+    if len(matches) != 1:
+        raise ValueError(f"{url}: expected one editorial article for RSS")
+    # JSON-LD belongs to the website, not to the exported article.
+    fragment = re.sub(r'<script\b[^>]*>[\s\S]*?</script\s*>', "", matches[0], flags=re.I)
+    root = RssFragment(fragment).root
+
+    def skip(n):
+        return n.tag in RSS_SKIP or n.attrs.get("aria-hidden") == "true" or (
+            n.tag == "aside" and "journal-author" in (n.attrs.get("class") or "").split())
+
+    def inline(nodes):
+        parts = []
+        prev = None
+        for n in nodes:
+            if isinstance(n, RssNode) and skip(n):
+                continue
+            if isinstance(n, RssNode) and n.tag == "span" and prev in ("strong", "b"):
+                parts.append(" ")
+            parts.append(render(n))
+            prev = n.tag if isinstance(n, RssNode) else None
+        return "".join(parts)
+
+    def flow(nodes):
+        result, pending = [], []
+        def flush():
+            if pending:
+                value = inline(pending).strip()
+                if value:
+                    result.append("<p>" + value + "</p>")
+                pending.clear()
+        for n in nodes:
+            if isinstance(n, str) or n.tag in RSS_INLINE:
+                pending.append(n)
+            elif not skip(n):
+                flush()
+                result.append(render(n))
+        flush()
+        return "".join(result)
+
+    def table(n):
+        rows = list(rss_descendants(n, "tr"))
+        headers, values = [], []
+        for row in rows:
+            cells = [c for c in row.children if isinstance(c, RssNode) and c.tag in ("th", "td")]
+            if not cells:
+                continue
+            if any(c.attrs.get("rowspan", "1") != "1" or c.attrs.get("colspan", "1") != "1" for c in cells):
+                raise ValueError(f"{url}: RSS table with merged cells requires explicit editorial treatment")
+            if all(c.tag == "th" for c in cells):
+                headers = [rss_plain(c).strip() for c in cells]
+                continue
+            labels = []
+            for i, c in enumerate(cells):
+                label = c.attrs.get("data-label") or (headers[i] if i < len(headers) else "")
+                value = inline(c.children).strip()
+                labels.append(("<strong>" + escape(label, quote=False) + ":</strong> " if label else "") + value)
+            values.append("<li>" + "; ".join(labels) + "</li>")
+        caption = next(rss_descendants(n, "caption"), None)
+        head = "<p><strong>" + inline(caption.children) + "</strong></p>" if caption else ""
+        if not values:
+            raise ValueError(f"{url}: empty RSS table")
+        return head + "<ul>" + "".join(values) + "</ul>"
+
+    def render(n):
+        if isinstance(n, str):
+            return escape(n, quote=False)
+        if skip(n):
+            return ""
+        tag = n.tag
+        if tag == "a":
+            href = rss_target(n.attrs.get("href"), url, campaign, track=True)
+            value = inline(n.children)
+            return '<a href="' + escape(href, quote=True) + '">' + value + "</a>" if href else value
+        if tag == "img":
+            raw = n.attrs.get("src") or ""
+            if raw.lower().startswith("data:"):
+                raise ValueError(f"{url}: move embedded image into a canonical public image file")
+            src = rss_target(raw, url, campaign)
+            if not src or not src.startswith("https://"):
+                raise ValueError(f"{url}: RSS image needs a public HTTPS address")
+            return '<img src="' + escape(src, quote=True) + '" alt="' + escape(n.attrs.get("alt") or "", quote=True) + '"/>'
+        if tag == "table":
+            return table(n)
+        if tag in ("figure",):
+            if list(rss_descendants(n, "img")):
+                images = "".join(render(i) for i in rss_descendants(n, "img"))
+                captions = "".join("<figcaption>" + inline(c.children) + "</figcaption>" for c in rss_descendants(n, "figcaption"))
+                return "<figure>" + images + captions + "</figure>"
+            return flow(n.children)
+        if tag in ("figcaption", "summary", "caption"):
+            return "<p><strong>" + inline(n.children) + "</strong></p>"
+        if tag == "pre":
+            return "<p>" + escape(rss_plain(n), quote=False).replace("\r\n", "\n").replace("\n", "<br/>") + "</p>"
+        if tag in ("br", "hr"):
+            return "<br/>"
+        if tag in ("p", "h2", "h3", "blockquote", "ul", "ol", "li", "strong", "em", "b", "i", "s", "u"):
+            return "<" + tag + ">" + inline(n.children) + "</" + tag + ">"
+        if tag == "del":
+            return "<s>" + inline(n.children) + "</s>"
+        if tag in ("span", "code", "small", "sup", "sub"):
+            return inline(n.children)
+        if tag in ("h1", "h4", "h5", "h6"):
+            return "<h3>" + inline(n.children) + "</h3>"
+        if tag in ("root", "article", "section", "div", "aside", "details"):
+            return flow(n.children)
+        raise ValueError(f"{url}: unsupported editorial tag for RSS: {tag}")
+
+    lead = re.findall(r'<p class="lead">([\s\S]*?)</p>', source)
+    intro = flow(RssFragment(lead[0]).root.children) if lead else ""
+    body = intro + flow(root.children)
+    if len(unescape(re.sub(r"<[^>]+>", "", body)).strip()) < 500:
+        raise ValueError(f"{url}: full RSS text is missing")
+    return body
+
+def rss_cover(page, url):
+    from urllib.parse import urlsplit, unquote
+    cover = rss_target(page.og_image, url, "")
+    if not cover or not cover.startswith(BASE + "/"):
+        raise ValueError(f"{url}: missing public site cover")
+    path = (ROOT / unquote(urlsplit(cover).path.lstrip("/"))).resolve()
+    if ROOT not in path.parents or not path.is_file() or path.suffix.lower() not in RSS_IMAGES:
+        raise ValueError(f"{url}: cover not found or unsupported: {cover}")
+    return {"url": cover, "type": RSS_IMAGES[path.suffix.lower()], "length": str(path.stat().st_size)}
+
 TAG_SLUGS = {"Маркетинг": "marketing", "Искусственный интеллект": "ai", "Веб-разработка": "web", "SMM": "smm", "SEO": "seo", "UX": "ux", "Образование": "education"}
 
 def tag_links(keywords):
@@ -33,6 +236,7 @@ class Page(HTMLParser):
     def __init__(self, path):
         super().__init__(convert_charrefs=True)
         self.canonical = None
+        self.og_image = None
         self.noindex = False
         self.home_ctas = 0
         self.redirect_target = None
@@ -51,6 +255,8 @@ class Page(HTMLParser):
             self.home_ctas += 1
         if tag == "link" and "canonical" in a.get("rel", "").split():
             self.canonical = a.get("href")
+        if tag == "meta" and a.get("property", "").lower() == "og:image":
+            self.og_image = a.get("content")
         if tag == "meta" and a.get("http-equiv", "").lower() == "refresh":
             redirect = re.fullmatch(r"\s*0\s*;\s*url\s*=\s*(.+?)\s*", a.get("content", ""), re.I)
             if redirect:
@@ -76,6 +282,7 @@ def add(parent, tag, value):
 
 def generate():
     pages, articles, redirects, article_outputs = {}, {}, {}, {}
+    rss_payloads = {}
     for path in sorted(ROOT.rglob("index.html")):
         relative = path.relative_to(ROOT)
         if any(p.startswith(".") or p in {"tools", "templates", "node_modules", "_site", "drafts"} for p in relative.parts):
@@ -140,6 +347,7 @@ def generate():
                 published = published.replace(tzinfo=timezone(timedelta(hours=3)))
             pages[expected] = modified.date().isoformat()
             articles[expected] = (article, published)
+            rss_payloads[expected] = (rss_body(source, expected), rss_cover(page, expected))
     for source, target in redirects.items():
         if target not in pages:
             raise ValueError(f"Redirect {source} has no canonical target: {target}")
@@ -147,6 +355,7 @@ def generate():
         raise ValueError("No pages or articles found; refusing to replace indexes")
 
     ET.register_namespace("atom", ATOM)
+    ET.register_namespace("content", CONTENT_NS)
     rss = ET.Element("rss", version="2.0")
     ch = ET.SubElement(rss, "channel")
     add(ch, "title", "Экспертные статьи Оксаны Бахваловой")
@@ -160,6 +369,9 @@ def generate():
         add(item, "link", url)
         ET.SubElement(item, "guid", isPermaLink="true").text = url
         add(item, "description", article["description"])
+        body, cover = rss_payloads[url]
+        add(item, f"{{{CONTENT_NS}}}encoded", body)
+        ET.SubElement(item, "enclosure", **cover)
         add(item, "pubDate", format_datetime(published))
         keywords = article.get("keywords", [])
         if isinstance(keywords, str):
@@ -167,6 +379,7 @@ def generate():
         for keyword in keywords:
             if keyword:
                 add(item, "category", keyword)
+        add(item, "category", "format-article")
 
     sitemap = ET.Element("urlset", xmlns=SM)
     for url, modified in sorted(pages.items()):
