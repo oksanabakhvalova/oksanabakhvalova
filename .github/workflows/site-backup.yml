@@ -33,6 +33,10 @@ jobs:
           fi
       - name: Validate source links and SEO
         run: python3 tools/audit_site.py
+      - name: Test copyable expert prompts
+        run: node tools/test_article_copy.js
+      - name: Render editorial articles at mobile and desktop widths
+        run: python3 tools/test_editorial_mobile.py
       - name: Create complete tracked-file snapshot
         if: github.event_name != 'pull_request'
         run: |

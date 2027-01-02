@@ -310,7 +310,7 @@ def generate():
             # Synchronize explicit publisher text with the visible editorial sections.
             source = path.read_text(encoding="utf-8")
             sections = re.findall(r'<section\b[^>]*class="journal-step"[^>]*>[\s\S]*?</section>', source)
-            content = " ".join(unescape(re.sub(r"<[^>]+>", " ", section))
+            content = " ".join(unescape(re.sub(r"<[^>]+>", " ", re.sub(r'<div class="journal-prompt-controls"[^>]*>[\s\S]*?</div>', "", section)))
                                for section in sections if 'id="updates"' not in section)
             content = re.sub(r"\s+", " ", content).strip()
             if len(content) <= 500:
