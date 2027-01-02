@@ -139,3 +139,24 @@
 .journal-prose pre.journal-code{background:var(--surface);color:inherit;margin:26px 0;padding:22px 24px;max-width:100%;min-width:0;box-sizing:border-box;overflow-x:auto;white-space:pre;font-size:var(--body);line-height:1.55;tab-size:2}
 .journal-code code{font-family:ui-monospace,SFMono-Regular,Consolas,"Liberation Mono",monospace;font-size:inherit;line-height:inherit;white-space:inherit;background:transparent;padding:0;color:inherit}
 @media(max-width:640px){.journal-prose pre.journal-code{padding:18px;font-size:var(--small)}}
+
+/* Authorial expert articles: no repeated header artwork, compact navigation and copyable prompts. */
+.journal-body--editorial{padding-top:clamp(28px,3vw,44px)}
+.journal-body--editorial .journal-prose article>.journal-step:first-of-type{margin-top:0;margin-bottom:28px}
+.journal-toc--clean{margin:28px 0 42px}
+.journal-toc--clean ul{list-style:none;margin:0;padding:0;line-height:1.55}
+.journal-toc--clean li+li{margin-top:8px}
+.journal-toc--clean a{padding:3px 0;overflow-wrap:break-word}
+.journal-prompt{position:relative;margin:22px 0 28px;padding:clamp(18px,3vw,28px);background:var(--surface);border:1px solid var(--rule);min-width:0;max-width:100%;box-sizing:border-box}
+.journal-prompt-controls{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;margin:0 0 18px;font-size:var(--small);line-height:1.35;color:var(--muted)}
+.journal-prompt-controls>span:first-child{font-weight:600;letter-spacing:.025em}
+.journal-prompt-copy{font:inherit;font-weight:600;color:var(--white);background:var(--black);border:1px solid var(--black);min-height:44px;padding:8px 18px;cursor:pointer}
+.journal-prompt-copy[hidden]{display:none}
+.journal-prompt-copy:focus-visible{outline:2px solid currentColor;outline-offset:3px}
+.journal-prompt-copy:hover{opacity:.82}
+.journal-prompt-status:empty{display:none}
+.journal-prompt-status{flex-basis:100%}
+.journal-prose .journal-prompt-text{margin:0;padding:0;border:0;font:inherit;line-height:1.65;color:inherit;white-space:normal;overflow-wrap:anywhere;user-select:text}
+.journal-prompt-text p{margin:0;white-space:pre-wrap}
+.journal-prompt-text p+p{margin-top:12px}
+@media(max-width:640px){.journal-body--editorial{padding-top:28px}.journal-toc--clean{margin:24px 0 32px}.journal-prompt-controls{gap:8px}.journal-prompt{padding:16px}.journal-prompt-copy{padding:8px 13px}.journal-toc--clean li+li{margin-top:10px}.journal-toc--clean a{padding:3px 0;display:inline-block}}
